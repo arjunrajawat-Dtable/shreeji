@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shreeji International — Inventory Management</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --brand: #1e3a5f;
+      --brand-light: #2c5282;
+      --accent: #0d9488;
+      --warn: #b45309;
+      --bg: #eef2f7;
+      --border: #dfe6ee;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --danger: #b91c1c;
+      --c-in: #0d9488;
+      --c-out: #2c5282;
+      --c-rej: #b91c1c;
+      --c-tr: #b45309;
+      --c-pk: #6d28d9;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      margin: 0;
+    }
+
+    .panel {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 6px 22px rgba(16, 34, 61, .06);
+    }
+    .panel-body { padding: 18px 20px; }
+
+    .lbl {
+      font-size: .82rem;
+      font-weight: 600;
+      color: #495057;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .form-control, .form-select {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: .55rem .75rem;
+      font-size: .92rem;
+      background-color: #fbfcfe;
+    }
+    .form-control:focus, .form-select:focus {
+      border-color: var(--brand-light);
+      box-shadow: 0 0 0 3px rgba(44, 82, 130, .12);
+      background-color: #fff;
+    }
+    .field-hint { font-size: .75rem; color: var(--muted); margin-top: 4px; min-height: 1.1em; }
+    .field-hint.ok { color: var(--accent); font-weight: 600; }
+    .field-hint.warn { color: var(--warn); font-weight: 600; }
+    .field-hint.bad { color: var(--danger); font-weight: 600; }
+
+    .btn-brand {
+      background: var(--brand);
+      border: 1px solid var(--brand);
+      color: #fff;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .btn-brand:hover:not(:disabled) { background: var(--brand-light); border-color: var(--brand-light); color: #fff; }
+    .btn-accent { background: var(--accent); border: 1px solid var(--accent); color: #fff; border-radius: 10px; font-weight: 600; }
+    .btn-accent:hover { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .btn-ghost { background: #fff; border: 1px solid var(--border); color: var(--brand); border-radius: 10px; font-weight: 600; }
+    .btn-ghost:hover { background: var(--bg); color: var(--brand); }
+
+    .step {
+      width: 26px; height: 26px; min-width: 26px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: .74rem; font-weight: 700;
+    }
+    .step.wide { border-radius: 13px; padding: 0 7px; width: auto; }
+    .step.tone { background: var(--tone, var(--brand)); }
+
+    #loader {
+      position: fixed; inset: 0;
+      background: rgba(255, 255, 255, .78);
+      display: none;
+      align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+      z-index: 3000;
+    }
+    #loader.show { display: flex; }
+    #loader .spinner-border { color: var(--brand); width: 3rem; height: 3rem; }
+    #loaderText { font-weight: 600; color: var(--brand); }
+
+    /* landing */
+    #landing { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .landing-card {
+      background: #fff; border-radius: 20px;
+      box-shadow: 0 16px 44px rgba(16, 34, 61, .10);
+      max-width: 860px; width: 100%;
+      padding: 34px 28px 30px; text-align: center;
+    }
+    .brand-mark {
+      width: 56px; height: 56px; border-radius: 14px;
+      background: var(--brand); color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; margin-bottom: 12px;
+    }
+    .landing-card h1 { font-size: 1.6rem; font-weight: 700; color: var(--brand); margin: 0; }
+    .landing-card .sub { color: var(--muted); font-size: .92rem; margin: 4px 0 26px; }
+    .group-title { font-size: .85rem; font-weight: 700; color: var(--muted); margin: 6px 0 12px; }
+    .tile-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 22px; }
+    .tile {
+      width: 148px; padding: 16px 10px;
+      border: 1px solid var(--border); border-radius: 14px; background: #fff;
+      cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s;
+      font-weight: 600; font-size: .88rem; color: var(--brand);
+    }
+    .tile:hover, .tile:focus-visible {
+      transform: translateY(-3px); border-color: var(--brand-light);
+      box-shadow: 0 10px 22px rgba(16, 34, 61, .10); outline: none;
+    }
+    .tile .ic {
+      width: 46px; height: 46px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 8px; color: #fff; font-size: 1.1rem;
+    }
+
+    /* topbar */
+    .topbar {
+      background: var(--brand); color: #fff; padding: 10px 20px;
+      position: sticky; top: 0; z-index: 1000;
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, .15);
+    }
+    .topbar .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; margin-right: auto; }
+    .topbar .brand .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: rgba(255, 255, 255, .14);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .topbar .brand b { display: block; font-size: 1rem; line-height: 1.1; }
+    .topbar .brand small { color: rgba(255, 255, 255, .7); font-size: .72rem; }
+    .navtabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .navtabs button {
+      background: transparent; color: rgba(255, 255, 255, .85);
+      border: 1px solid rgba(255, 255, 255, .25);
+      border-radius: 9px; padding: 7px 14px;
+      font-size: .82rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .navtabs button:hover { background: rgba(255, 255, 255, .12); }
+    .navtabs button.active { background: #fff; color: var(--brand); border-color: #fff; }
+    .navtabs button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 60px; }
+    .view-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .view-head h2 { font-size: 1.15rem; font-weight: 700; color: var(--brand); margin: 0; }
+    .view-head small { color: var(--muted); }
+
+    #banner { display: none; }
+    #banner.show { display: flex; }
+
+    /* entry */
+    .type-switch { display: flex; gap: 6px; background: #f1f5f9; padding: 5px; border-radius: 12px; flex-wrap: wrap; }
+    .type-switch button {
+      flex: 1 1 90px; border: 0; background: transparent;
+      padding: 9px 8px; border-radius: 9px;
+      font-size: .82rem; font-weight: 700; color: var(--muted);
+    }
+    .type-switch button.on { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .12); color: var(--tone, var(--brand)); }
+    .flow-head {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding-bottom: 12px; margin-bottom: 16px;
+      border-bottom: 3px solid var(--tone, var(--brand));
+    }
+    .flow-head .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--tone, var(--brand)); }
+    .flow-head b { font-size: 1.02rem; color: var(--tone, var(--brand)); }
+    .flow-head span { color: var(--muted); font-size: .84rem; }
+    .flow-head .segment button.on { color: var(--tone, var(--brand)); }
+    .qty-input { font-weight: 700; font-size: 1.15rem; color: var(--tone, var(--brand)); }
+    .out-table th { font-size: .76rem; color: var(--muted); font-weight: 700; background: #f8fafc; white-space: nowrap; }
+    .out-table td { vertical-align: top; }
+    .save-bar { display: flex; justify-content: center; padding-top: 6px; }
+    .save-bar .btn { padding: 12px 34px; display: inline-flex; align-items: center; gap: 10px; }
+
+    /* order-linked entry */
+    .info-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .info-chip { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; min-width: 130px; }
+    .info-chip small { display: block; font-size: .7rem; color: var(--muted); font-weight: 600; }
+    .info-chip b { font-size: .9rem; color: var(--brand); }
+    .l-table td { font-size: .86rem; font-variant-numeric: tabular-nums; }
+    .l-table tr.l-done td { background: #f8fafc; color: var(--muted); }
+    .l-table .l-qty { min-width: 110px; }
+    .l-pend { font-weight: 800; color: var(--tone, var(--brand)); }
+
+    /* segments */
+    .segment { display: inline-flex; background: #f1f5f9; padding: 4px; border-radius: 11px; gap: 3px; flex-wrap: wrap; }
+    .segment button { border: 0; background: transparent; padding: 7px 14px; border-radius: 8px; font-size: .8rem; font-weight: 700; color: var(--muted); }
+    .segment button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+
+    /* live stock */
+    .stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .stock-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; gap: 8px; min-height: 172px;
+      border-top: 4px solid var(--accent);
+    }
+    .stock-card.low { border-top-color: var(--warn); }
+    .stock-card.out { border-top-color: var(--danger); }
+    .stock-card .cat { font-size: .7rem; color: var(--muted); font-weight: 600; }
+    .stock-card h4 {
+      font-size: .88rem; font-weight: 700; color: var(--brand); margin: 0; line-height: 1.3;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .stock-card .dsc {
+      font-size: .74rem; color: var(--muted); line-height: 1.3;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .stock-card .bal { font-size: 1.7rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .stock-card.in .bal { color: var(--accent); }
+    .stock-card.low .bal { color: var(--warn); }
+    .stock-card.out .bal { color: var(--danger); }
+    .stock-card .foot { margin-top: auto; font-size: .72rem; color: var(--muted); }
+    .bar { height: 5px; background: #eef2f7; border-radius: 4px; overflow: hidden; }
+    .bar > i { display: block; height: 100%; background: var(--accent); }
+    .stock-card.low .bar > i { background: var(--warn); }
+    .stock-card.out .bar > i { background: var(--danger); }
+    .pill { font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+    .pill.in { background: #ecfdf5; color: #047857; }
+    .pill.low { background: #fffbeb; color: var(--warn); }
+    .pill.out { background: #fef2f2; color: var(--danger); }
+
+    /* ledger */
+    .kpi { border-radius: 12px; padding: 10px 16px; border: 1px solid var(--border); background: #fff; min-width: 110px; }
+    .kpi small { display: block; color: var(--muted); font-size: .72rem; font-weight: 600; }
+    .kpi b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+    .ledger-wrap { max-height: 62vh; overflow: auto; }
+    .ledger { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 1050px; }
+    .ledger thead th {
+      position: sticky; top: 0; z-index: 1;
+      background: var(--brand); color: #fff;
+      padding: 10px 12px; font-size: .76rem; font-weight: 600; white-space: nowrap;
+    }
+    .ledger td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; font-size: .84rem; }
+    .ledger tbody tr:nth-child(even) { background: #f8fafc; }
+    .ledger tbody tr:hover { background: #eff6ff; }
+    .tag { font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; color: #fff; white-space: nowrap; }
+    .tag.INWARD { background: var(--c-in); }
+    .tag.OUTWARD { background: var(--c-out); }
+    .tag.REJECTION { background: var(--c-rej); }
+    .tag.TRANSFER { background: var(--c-tr); }
+    .tag.PACKED { background: var(--c-pk); }
+
+    /* insights */
+    .chart-box { height: 330px; position: relative; }
+    .empty-note { color: var(--muted); text-align: center; padding: 60px 10px; font-size: .9rem; }
+
+    @media (max-width: 767.98px) {
+      .topbar { padding: 10px 12px; }
+      .navtabs button span { display: none; }
+      .navtabs button { padding: 8px 12px; }
+      .tile { width: calc(50% - 8px); }
+      .wrap { padding: 14px 10px 50px; }
+      #stockSearch { width: 100% !important; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+
+  <div id="loader">
+    <div class="spinner-border" role="status"></div>
+    <div id="loaderText">Loading…</div>
+  </div>
+
+  <!-- ===================== WELCOME PAGE ===================== -->
+  <div id="landing">
+    <div class="landing-card">
+      <div class="brand-mark"><i class="fas fa-boxes-stacked"></i></div>
+      <h1>Shreeji International</h1>
+      <p class="sub">Inventory Management System</p>
+
+      <div class="group-title">Record stock movement</div>
+      <div class="tile-grid">
+        <div class="tile" tabindex="0" onclick="openFlow('INWARD')"><div class="ic" style="background:var(--c-in)"><i class="fas fa-truck-ramp-box"></i></div>Inward</div>
+        <div class="tile" tabindex="0" onclick="openFlow('OUTWARD')"><div class="ic" style="background:var(--c-out)"><i class="fas fa-people-carry-box"></i></div>Outward</div>
+        <div class="tile" tabindex="0" onclick="openFlow('REJECTION')"><div class="ic" style="background:var(--c-rej)"><i class="fas fa-ban"></i></div>Rejection</div>
+        <div class="tile" tabindex="0" onclick="openFlow('TRANSFER')"><div class="ic" style="background:var(--c-tr)"><i class="fas fa-dolly"></i></div>Transfer</div>
+        <div class="tile" tabindex="0" onclick="openFlow('PACKED')"><div class="ic" style="background:var(--c-pk)"><i class="fas fa-box-open"></i></div>Packed</div>
+      </div>
+
+      <div class="group-title">View</div>
+      <div class="tile-grid mb-0">
+        <div class="tile" tabindex="0" onclick="showView('STOCK')"><div class="ic" style="background:var(--brand)"><i class="fas fa-cubes"></i></div>Live stock</div>
+        <div class="tile" tabindex="0" onclick="showView('LEDGER')"><div class="ic" style="background:var(--brand-light)"><i class="fas fa-table-list"></i></div>Ledger</div>
+        <div class="tile" tabindex="0" onclick="showView('REPORT')"><div class="ic" style="background:var(--c-tr)"><i class="fas fa-scale-balanced"></i></div>Item report</div>
+        <div class="tile" tabindex="0" onclick="showView('INSIGHTS')"><div class="ic" style="background:var(--accent)"><i class="fas fa-chart-pie"></i></div>Insights</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== APP ===================== -->
+  <div id="app" class="d-none">
+    <header class="topbar">
+      <div class="brand" onclick="goHome()" title="Back to welcome page">
+        <div class="logo"><i class="fas fa-boxes-stacked"></i></div>
+        <div><b>Shreeji International</b><small>Inventory Management</small></div>
+      </div>
+      <nav class="navtabs">
+        <button onclick="goHome()" title="Welcome page"><i class="fas fa-house"></i><span>Home</span></button>
+        <button id="nav-ENTRY" onclick="showView('ENTRY')"><i class="fas fa-plus-circle"></i><span>Stock entry</span></button>
+        <button id="nav-STOCK" onclick="showView('STOCK')"><i class="fas fa-cubes"></i><span>Live stock</span></button>
+        <button id="nav-LEDGER" onclick="showView('LEDGER')"><i class="fas fa-table-list"></i><span>Ledger</span></button>
+        <button id="nav-REPORT" onclick="showView('REPORT')"><i class="fas fa-scale-balanced"></i><span>Item report</span></button>
+        <button id="nav-INSIGHTS" onclick="showView('INSIGHTS')"><i class="fas fa-chart-pie"></i><span>Insights</span></button>
+        <button onclick="loadData(true)" title="Reload data from the sheets"><i class="fas fa-rotate"></i><span>Refresh</span></button>
+      </nav>
+    </header>
+
+    <main class="wrap">
+      <div id="banner" class="alert alert-danger align-items-center justify-content-between gap-3">
+        <span id="bannerText"></span>
+        <button class="btn btn-sm btn-outline-danger" onclick="loadData(true)">Try again</button>
+      </div>
+
+      <!-- ============ ENTRY ============ -->
+      <section id="v-ENTRY">
+        <div class="panel mb-3">
+          <div class="panel-body">
+            <div class="row g-3 align-items-end">
+              <div class="col-lg-5">
+                <label class="lbl" for="step1Location"><span class="step">1</span> Select location</label>
+                <select id="step1Location" class="form-select fw-semibold" onchange="onLocationChange()">
+                  <option value="">Choose unit / godown</option>
+                </select>
+              </div>
+              <div class="col-lg-7">
+                <label class="lbl"><span class="step">2</span> Select transaction type</label>
+                <div class="type-switch" id="typeSwitch"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel mb-3" id="flowPanel">
+          <div class="panel-body" id="flowBody"></div>
+        </div>
+
+        <div class="save-bar">
+          <button class="btn btn-brand" onclick="reviewEntry()">
+            <span class="step" style="background:#fff;color:var(--brand)">9</span> Review and save entry
+          </button>
+        </div>
+      </section>
+
+      <!-- ============ LIVE STOCK ============ -->
+      <section id="v-STOCK" class="d-none">
+        <div class="view-head">
+          <div>
+            <h2>Live stock</h2>
+            <small id="stockCount"></small>
+          </div>
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <div class="segment" id="stockFilters">
+              <button data-f="all" class="on" onclick="setStockFilter('all')">All</button>
+              <button data-f="in" onclick="setStockFilter('in')">In stock</button>
+              <button data-f="low" onclick="setStockFilter('low')">Low</button>
+              <button data-f="out" onclick="setStockFilter('out')">Out of stock</button>
+            </div>
+            <input id="stockSearch" class="form-control" style="width:220px" placeholder="Search item or category" oninput="renderStock()">
+            <button class="btn btn-accent" onclick="exportStockCSV()"><i class="fas fa-download me-1"></i> Export</button>
+          </div>
+        </div>
+        <div id="stockGrid" class="stock-grid"></div>
+      </section>
+
+      <!-- ============ LEDGER ============ -->
+      <section id="v-LEDGER" class="d-none">
+        <div class="view-head">
+          <div>
+            <h2>Ledger</h2>
+            <small id="ledgerCount"></small>
+          </div>
+          <button class="btn btn-accent" onclick="exportLedgerCSV()"><i class="fas fa-download me-1"></i> Export</button>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3" id="ledgerKpis"></div>
+
+        <div class="panel mb-3">
+          <div class="panel-body">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-3">
+                <label class="lbl" for="fType">Movement type</label>
+                <select id="fType" class="form-select" onchange="renderLedger()">
+                  <option value="">All types</option>
+                  <option value="INWARD">Inward</option>
+                  <option value="OUTWARD">Outward</option>
+                  <option value="REJECTION">Rejection</option>
+                  <option value="TRANSFER">Transfer</option>
+                  <option value="PACKED">Packed</option>
+                </select>
+              </div>
+              <div class="col-md-2 col-6">
+                <label class="lbl" for="fFrom">From</label>
+                <input type="date" id="fFrom" class="form-control" onchange="renderLedger()">
+              </div>
+              <div class="col-md-2 col-6">
+                <label class="lbl" for="fTo">To</label>
+                <input type="date" id="fTo" class="form-control" onchange="renderLedger()">
+              </div>
+              <div class="col-md-3">
+                <label class="lbl" for="fText">Search</label>
+                <input id="fText" class="form-control" placeholder="Voucher, customer, vendor, item" oninput="renderLedger()">
+              </div>
+              <div class="col-md-2">
+                <button class="btn btn-ghost w-100" onclick="resetLedgerFilters()"><i class="fas fa-rotate-left me-1"></i> Reset</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="ledger-wrap">
+            <table class="ledger">
+              <thead>
+                <tr>
+                  <th>Timestamp</th><th>Voucher no.</th><th>From unit / location</th><th>To unit</th><th>Type</th>
+                  <th>Customer</th><th>Vendor</th><th>Item</th><th>Customer order no.</th><th>Vendor PO no.</th>
+                  <th class="text-end">Qty</th><th>Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ ITEM REPORT ============ -->
+      <section id="v-REPORT" class="d-none">
+        <div class="view-head">
+          <div>
+            <h2>Item report</h2>
+            <small id="reportCount"></small>
+          </div>
+          <button class="btn btn-accent" onclick="exportReportCSV()"><i class="fas fa-download me-1"></i> Export</button>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3" id="reportKpis"></div>
+
+        <div class="panel mb-3">
+          <div class="panel-body">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-4">
+                <label class="lbl" for="rText">Search item</label>
+                <input id="rText" class="form-control" placeholder="Item name or category" oninput="renderReport()">
+              </div>
+              <div class="col-md-2 col-6">
+                <label class="lbl" for="rFrom">From</label>
+                <input type="date" id="rFrom" class="form-control" onchange="renderReport()">
+              </div>
+              <div class="col-md-2 col-6">
+                <label class="lbl" for="rTo">To</label>
+                <input type="date" id="rTo" class="form-control" onchange="renderReport()">
+              </div>
+              <div class="col-md-2">
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="checkbox" id="rOnly" checked onchange="renderReport()">
+                  <label class="form-check-label small" for="rOnly">Only items with movement</label>
+                </div>
+              </div>
+              <div class="col-md-2">
+                <button class="btn btn-ghost w-100" onclick="resetReportFilters()"><i class="fas fa-rotate-left me-1"></i> Reset</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="ledger-wrap">
+            <table class="ledger" style="min-width:900px">
+              <thead>
+                <tr>
+                  <th>Item</th><th>Category</th><th class="text-end">Opening</th>
+                  <th class="text-end">Inward</th><th class="text-end">Outward</th><th class="text-end">Rejection</th>
+                  <th class="text-end">Packed</th><th class="text-end">Transfer</th>
+                  <th class="text-end">Net (In − Out)</th><th class="text-end">Current stock</th>
+                </tr>
+              </thead>
+              <tbody id="reportBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="small text-muted mt-2">
+          Figures follow the selected dates. Net = Inward − Outward. Current stock is the live value from the Inventory sheet and does not change with the dates.
+          Click an item to view its ledger entries.
+        </div>
+      </section>
+
+      <!-- ============ INSIGHTS ============ -->
+      <section id="v-INSIGHTS" class="d-none">
+        <div class="view-head"><h2>Insights</h2></div>
+        <div class="d-flex flex-wrap gap-2 mb-3" id="insightKpis"></div>
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div class="panel"><div class="panel-body">
+              <div class="lbl mb-2">Outward volume share — top 8 items</div>
+              <div class="chart-box"><canvas id="chDonut"></canvas></div>
+              <div id="emptyDonut" class="empty-note d-none">No outward entries yet.</div>
+            </div></div>
+          </div>
+          <div class="col-lg-6">
+            <div class="panel"><div class="panel-body">
+              <div class="lbl mb-2">Dispatched quantity by item</div>
+              <div class="chart-box"><canvas id="chBar"></canvas></div>
+              <div id="emptyBar" class="empty-note d-none">No outward entries yet.</div>
+            </div></div>
+          </div>
+          <div class="col-12">
+            <div class="panel"><div class="panel-body">
+              <div class="lbl mb-2">Inward vs outward — last 14 days</div>
+              <div class="chart-box"><canvas id="chTrend"></canvas></div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- REVIEW MODAL -->
+  <div class="modal fade" id="reviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content" style="border-radius:14px;overflow:hidden">
+        <div class="modal-header text-white" style="background:var(--brand)">
+          <h5 class="modal-title fs-6"><i class="fas fa-clipboard-check me-2"></i>Review stock entry</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="reviewBody" style="background:#f8fafc"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-bs-dismiss="modal">Edit entry</button>
+          <button class="btn btn-brand" id="confirmBtn" onclick="confirmAndSave()">Save entry</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUCCESS MODAL -->
+  <div class="modal fade" id="successModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content text-center p-4" style="border-radius:14px">
+        <div style="width:60px;height:60px;border-radius:50%;background:#ecfdf5;color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.7rem;margin:0 auto 10px">
+          <i class="fas fa-check"></i>
+        </div>
+        <h5 class="fw-bold" style="color:var(--brand)">Entry saved</h5>
+        <p class="text-muted small mb-2" id="successMsg"></p>
+        <div id="successNotes" class="small text-start mb-3"></div>
+        <button class="btn btn-brand w-100" data-bs-dismiss="modal" onclick="resetEntry()">New entry</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="dl-customer"></datalist>
+  <datalist id="dl-vendor"></datalist>
+  <datalist id="dl-product"></datalist>
+  <datalist id="dl-custOrder"></datalist>
+  <datalist id="dl-vendorPO"></datalist>
+  <datalist id="dl-l-party"></datalist>
+  <datalist id="dl-l-item"></datalist>
+  <datalist id="dl-l-cust"></datalist>
+  <datalist id="dl-l-no"></datalist>
+  <datalist id="dl-l-po"></datalist>
+  <datalist id="dl-sku"></datalist>
+  <datalist id="dl-t-vendor"></datalist>
+  <datalist id="dl-t-customer"></datalist>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    /* =========================================================
+       STATE
+    ========================================================= */
+    const hasGAS = typeof google !== 'undefined' && google.script && google.script.run;
+    const $ = id => document.getElementById(id);
+    const VIEWS = ['ENTRY', 'STOCK', 'LEDGER', 'REPORT', 'INSIGHTS'];
+    const EMPTY_BOOT = {
+      locations: [], items: [], logs: [], customers: [], vendors: [],
+      customerOrders: [], vendorPOs: [], poOrders: [], piOrders: [], ext: {}
+    };
+
+    let boot = Object.assign({}, EMPTY_BOOT);
+    let masterItems = [];
+    let logs = [];
+    let extInfo = {};
+    let known = { customer: {}, vendor: {}, custOrder: {}, vendorPO: {} };
+    let currentFlow = 'INWARD';
+    let currentView = 'ENTRY';
+    let stockFilter = 'all';
+    let pending = null;
+    let saving = false;
+    let charts = { donut: null, bar: null, trend: null };
+
+    // Inward and Outward can be recorded against a PO / PI or entered manually
+    let linkMode = { INWARD: 'PO', OUTWARD: 'PI', PACKED: 'PI' };
+    let currentOrder = null;
+    // Outward against PI: the PO (linked to that PI) chosen in step 5
+    let currentPO = null;
+
+    /* =========================================================
+       FLOWS  (step numbers follow the client flowchart)
+       Inward manual entry: Vendor → Item → Customer → Order → PO → Qty
+    ========================================================= */
+    const FLOWS = {
+      INWARD: {
+        label: 'Inward', sub: 'Purchase / from vendor', color: 'var(--c-in)',
+        steps: [
+          { k: 'vendor', n: '3' },
+          { k: 'product', n: '4' },
+          { k: 'customer', n: '5' },
+          { k: 'custOrder', n: '6' },
+          { k: 'vendorPO', n: '7', label: 'Enter purchase order no.', hint: 'Or open order' },
+          { k: 'qty', n: '8' }
+        ]
+      },
+      OUTWARD: {
+        label: 'Outward', sub: 'Sales / to customer', color: 'var(--c-out)',
+        steps: [
+          { k: 'customer', n: '3' },
+          { k: 'custOrder', n: '4' },
+          { k: 'table', n: '5' }
+        ]
+      },
+      REJECTION: {
+        label: 'Rejection', sub: 'Rejected material', color: 'var(--c-rej)',
+        steps: [
+          { k: 'customer', n: '3' },
+          { k: 'product', n: '4' },
+          { k: 'vendor', n: '5' },
+          { k: 'vendorPO', n: '6', label: 'Enter vendor PO no.', hint: 'Rejected against this PO' },
+          { k: 'qty', n: '7' }
+        ]
+      },
+      TRANSFER: {
+        label: 'Transfer', sub: 'Move between units', color: 'var(--c-tr)',
+        steps: [
+          { k: 'fromUnit', n: '3A' },
+          { k: 'toUnit', n: '3B' },
+          // Through customer: product → product no. → vendor → customer (no order no.)
+          { k: 'product', n: '3', hint: 'From Inventory' },
+          { k: 'sku', n: '4' },
+          { k: 'vendor', n: '5', hint: 'Received from (Inward)', list: 'dl-t-vendor' },
+          { k: 'customer', n: '6', hint: 'From Inward entries', list: 'dl-t-customer' },
+          { k: 'qty', n: '7' }
+        ]
+      },
+      PACKED: {
+        label: 'Packed', sub: 'Packing / Vikas', color: 'var(--c-pk)',
+        steps: [
+          { k: 'customer', n: '3' },
+          { k: 'product', n: '4' },
+          { k: 'custOrder', n: '5' },
+          { k: 'qty', n: '6' }
+        ]
+      }
+    };
+
+    const FIELDS = {
+      customer:  { label: 'Select customer name', hint: 'Existing or create new', list: 'dl-customer', ph: 'Select or type customer name', key: 'customerName', master: true },
+      product:   { label: 'Select item name', hint: 'Existing or create new', list: 'dl-product', ph: 'Select or type item name', key: 'product', master: true },
+      sku:       { label: 'Product number', hint: 'Auto-fills from item name', list: 'dl-sku', ph: 'Product no. / SKU code', key: 'sku' },
+      custOrder: { label: 'Select customer order no.', hint: 'PI no. / open order', list: 'dl-custOrder', ph: 'PI / order no.', key: 'customerOrderNo', master: true },
+      vendor:    { label: 'Select vendor', hint: 'Existing or create new', list: 'dl-vendor', ph: 'Select or type vendor', key: 'vendorName', master: true },
+      vendorPO:  { label: 'Enter vendor PO no.', hint: '', list: 'dl-vendorPO', ph: 'PO no.', key: 'vendorPONo', master: true },
+      fromUnit:  { label: 'Select from unit', hint: 'Source godown', select: true, key: 'fromUnit' },
+      toUnit:    { label: 'Select to unit', hint: 'Destination godown', select: true, key: 'toUnit' },
+      qty:       { label: 'Enter quantity', hint: '', key: 'qty' }
+    };
+
+    const NEW_LABEL = { customer: 'customer', vendor: 'vendor', custOrder: 'customer order no.', vendorPO: 'vendor PO no.' };
+
+    // Order-linked entry settings
+    const LINK = {
+      INWARD: {
+        mode: 'PO', modeLabel: 'Against PO', src: 'poOrders', extKey: 'po', sheet: 'Purchase FMS sheet',
+        noLabel: 'Select vendor PO no.', noPh: 'Vendor PO no.',
+        heads: ['PO qty', 'Received', 'Pending'], inputHead: 'Receive qty', verb: 'received'
+      },
+      OUTWARD: {
+        mode: 'PI', modeLabel: 'Against PI', src: 'piOrders', extKey: 'pi', sheet: 'PI sheet',
+        partyLabel: 'Select customer', partyPh: 'Select or type customer',
+        noLabel: 'Select PI no.', noPh: 'PI no.',
+        heads: ['PI qty', 'Dispatched', 'Pending'], inputHead: 'Dispatch qty', verb: 'dispatch'
+      },
+      PACKED: {
+        mode: 'PI', modeLabel: 'Against PI', src: 'piOrders', extKey: 'pi', sheet: 'PI sheet',
+        partyLabel: 'Select customer', partyPh: 'Select or type customer',
+        noLabel: 'Select PI no.', noPh: 'PI no.',
+        heads: ['PO qty', 'Packed', 'Max'], inputHead: 'Packed qty', verb: 'packed'
+      }
+    };
+
+    /* =========================================================
+       HELPERS
+    ========================================================= */
+    function esc(v) {
+      return String(v === null || v === undefined ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function norm(s) { return String(s || '').trim().toLowerCase(); }
+    // Item names: ignore line breaks and spaces (a text input removes line breaks)
+    function ikey(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+    function oneLine(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+    // Loose key for party names: ignores case, spaces and punctuation
+    function pkey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    function sameParty(a, b) { const x = pkey(a); return !!x && x === pkey(b); }
+    function fmt(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN'); }
+    function val(id) { const el = $(id); return el ? String(el.value || '').trim() : ''; }
+    function uniq(arr) { const s = {}, o = []; arr.forEach(v => { const k = norm(v); if (k && !s[k]) { s[k] = 1; o.push(v); } }); return o; }
+    function keySet(arr) { const o = {}; (arr || []).forEach(v => { o[norm(v)] = true; }); return o; }
+
+    function showLoader(on, text) {
+      $('loaderText').textContent = text || 'Loading…';
+      $('loader').classList.toggle('show', !!on);
+    }
+    function showBanner(msg) {
+      $('bannerText').textContent = msg;
+      $('banner').classList.toggle('show', !!msg);
+    }
+    function findItem(name) {
+      const n = norm(name);
+      if (!n) return null;
+      return masterItems.find(it =>
+        norm(it.sku) === n || norm(it.customerItemName) === n || norm(it.vendorItemName) === n || norm(it.displayName) === n) || null;
+    }
+    function stockOf(name) {
+      const it = findItem(name);
+      return it ? it.availableStock : 0;
+    }
+    function stockStatus(it) {
+      const bal = it.availableStock || 0;
+      if (bal <= 0) return 'out';
+      if (it.maxLevel > 0 && bal / it.maxLevel < 0.2) return 'low';
+      return 'in';
+    }
+    function keyOf(d) {
+      const p = n => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    }
+    function csvCell(v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"'; }
+    function downloadCSV(name, rows) {
+      const text = '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8;' }));
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    function findOrder(list, no) {
+      const n = norm(no);
+      return n ? (list || []).find(o => norm(o.no) === n) || null : null;
+    }
+
+    /* =========================================================
+       DATA LOADING
+    ========================================================= */
+    function loadData(overlay) {
+      if (!hasGAS) {
+        showBanner('Preview mode. Open this page through the Apps Script web app URL to load live data.');
+        return;
+      }
+      if (overlay) showLoader(true, 'Loading data…');
+      google.script.run
+        .withSuccessHandler(function (d) {
+          showLoader(false);
+          showBanner('');
+          try {
+            applyData(d || {});
+          } catch (e) {
+            showBanner('Data loaded but could not be displayed: ' + e.message);
+          }
+        })
+        .withFailureHandler(function (err) {
+          showLoader(false);
+          showBanner('Could not load data: ' + (err && err.message ? err.message : err));
+        })
+        .getIMSBootstrapData();
+    }
+
+    function applyData(d) {
+      boot = Object.assign({}, EMPTY_BOOT, d);
+      ['customerOrders', 'vendorPOs', 'poOrders', 'piOrders', 'customers', 'vendors', 'locations'].forEach(k => { boot[k] = boot[k] || []; });
+      masterItems = boot.items || [];
+      logs = boot.logs || [];
+      extInfo = boot.ext || {};
+
+      known = {
+        customer: keySet(boot.customers),
+        vendor: keySet(boot.vendors),
+        custOrder: keySet(boot.customerOrders.map(o => o.no)),
+        vendorPO: keySet(boot.vendorPOs.map(o => o.no))
+      };
+
+      const sel = $('step1Location');
+      const keep = sel.value;
+      sel.innerHTML = '<option value="">Choose unit / godown</option>';
+      boot.locations.forEach(l => sel.add(new Option(l, l)));
+      if (keep && boot.locations.indexOf(keep) > -1) sel.value = keep;
+
+      fillList('dl-customer', boot.customers);
+      fillList('dl-vendor', boot.vendors);
+
+      // Manual entry: show product NAMES only, never the SKU / product number
+      const pl = $('dl-product');
+      pl.innerHTML = '';
+      const seenName = {};
+      masterItems.forEach(it => {
+        uniq([it.customerItemName, it.vendorItemName]).forEach(nm => {
+          if (!nm || seenName[norm(nm)]) return;
+          seenName[norm(nm)] = true;
+          const o = document.createElement('option');
+          o.value = nm;
+          o.label = 'Stock: ' + fmt(it.availableStock);
+          pl.appendChild(o);
+        });
+      });
+
+      // Product numbers (SKU codes) with the item name as label
+      const sl = $('dl-sku');
+      sl.innerHTML = '';
+      masterItems.forEach(it => {
+        if (!it.sku) return;
+        const o = document.createElement('option');
+        o.value = it.sku;
+        o.label = it.customerItemName || it.vendorItemName || '';
+        sl.appendChild(o);
+      });
+
+      refreshDependentLists();
+
+      if (isLinked()) {
+        const keepLink = { party: linkVal('party'), item: linkVal('item'), cust: linkVal('cust'), no: linkVal('no'), po: linkVal('po') };
+        renderFlow();
+        ['party', 'item', 'cust', 'no', 'po'].forEach(k => { const x = $('l_' + k); if (x) x.value = keepLink[k]; });
+        refreshLinkLists();
+        onLinkNo();
+      } else if (currentFlow === 'TRANSFER' && currentView === 'ENTRY') {
+        // Re-render with fresh lists but keep what the user has entered
+        const keys = ['fromUnit', 'toUnit', 'product', 'sku', 'vendor', 'customer', 'qty'];
+        const keep = {};
+        keys.forEach(k => { keep[k] = val('f_' + k); });
+        const rem = val('f_remarks');
+        renderFlow();
+        keys.forEach(k => { if (keep[k] && $('f_' + k)) $('f_' + k).value = keep[k]; });
+        if (rem) $('f_remarks').value = rem;
+        refreshTransferLists(false);
+      }
+      renderCurrentView();
+    }
+
+    function fillList(id, list) {
+      const dl = $(id);
+      dl.innerHTML = '';
+      (list || []).forEach(v => { const o = document.createElement('option'); o.value = v; dl.appendChild(o); });
+    }
+
+    function refreshDependentLists() {
+      const c = norm(val('f_customer'));
+      const v = norm(val('f_vendor'));
+      fillList('dl-custOrder', uniq(boot.customerOrders.filter(o => !c || norm(o.customer) === c).map(o => o.no)));
+      fillList('dl-vendorPO', uniq(boot.vendorPOs.filter(o => !v || norm(o.vendor) === v).map(o => o.no)));
+    }
+
+    /* =========================================================
+       NAVIGATION
+    ========================================================= */
+    function goHome() {
+      $('app').classList.add('d-none');
+      $('landing').classList.remove('d-none');
+      window.scrollTo(0, 0);
+    }
+
+    function openFlow(flow) {
+      currentFlow = flow;
+      showView('ENTRY');
+      renderTypeSwitch();
+      renderFlow();
+    }
+
+    function showView(v) {
+      if (VIEWS.indexOf(v) === -1) v = 'ENTRY';
+      currentView = v;
+      $('landing').classList.add('d-none');
+      $('app').classList.remove('d-none');
+      VIEWS.forEach(n => {
+        $('v-' + n).classList.toggle('d-none', n !== v);
+        $('nav-' + n).classList.toggle('active', n === v);
+      });
+      renderCurrentView();
+      window.scrollTo(0, 0);
+    }
+
+    function renderCurrentView() {
+      try {
+        if (currentView === 'ENTRY') { renderTypeSwitch(); if (!$('flowBody').children.length) renderFlow(); }
+        else if (currentView === 'STOCK') renderStock();
+        else if (currentView === 'LEDGER') renderLedger();
+        else if (currentView === 'REPORT') renderReport();
+        else if (currentView === 'INSIGHTS') renderInsights();
+      } catch (e) {
+        showBanner('Could not display this tab: ' + e.message);
+      }
+    }
+
+    /* =========================================================
+       ENTRY FORM
+    ========================================================= */
+    function isLinked() {
+      return !!LINK[currentFlow] && linkMode[currentFlow] !== 'MANUAL';
+    }
+
+    function renderTypeSwitch() {
+      $('typeSwitch').innerHTML = Object.keys(FLOWS).map(k => {
+        const f = FLOWS[k];
+        return '<button type="button" class="' + (k === currentFlow ? 'on' : '') + '" style="--tone:' + f.color + '" onclick="selectFlow(\'' + k + '\')">' + f.label + '</button>';
+      }).join('');
+    }
+
+    function selectFlow(flow) {
+      currentFlow = flow;
+      renderTypeSwitch();
+      renderFlow();
+    }
+
+    function setLinkMode(mode) {
+      linkMode[currentFlow] = mode;
+      renderFlow();
+    }
+
+    function onLocationChange() {
+      if (currentFlow === 'TRANSFER' && $('f_fromUnit') && val('step1Location')) {
+        $('f_fromUnit').value = val('step1Location');
+      }
+    }
+
+    function fieldHTML(step) {
+      const def = FIELDS[step.k];
+      const label = step.label || def.label;
+      const hint = step.hint !== undefined ? step.hint : def.hint;
+      const head = '<label class="lbl" for="f_' + step.k + '"><span class="step tone' + (step.n.length > 1 ? ' wide' : '') + '">' + step.n + '</span>' +
+        esc(label) + (hint ? ' <span class="text-muted fw-normal">(' + esc(hint) + ')</span>' : '') + '</label>';
+
+      if (def.select) {
+        const opts = '<option value="">Choose unit</option>' + boot.locations.map(l => '<option value="' + esc(l) + '">' + esc(l) + '</option>').join('');
+        return '<div class="col-md-6">' + head + '<select id="f_' + step.k + '" class="form-select fw-semibold">' + opts + '</select></div>';
+      }
+      if (step.k === 'qty') {
+        return '<div class="col-md-6">' + head + '<input type="number" id="f_qty" class="form-control qty-input" step="any" min="0" placeholder="0" inputmode="decimal"></div>';
+      }
+      return '<div class="col-md-6">' + head +
+        '<input type="text" id="f_' + step.k + '" list="' + (step.list || def.list) + '" class="form-control" placeholder="' + esc(def.ph) + '" autocomplete="off" data-master="' + step.k + '">' +
+        '<div class="field-hint"></div></div>';
+    }
+
+    function manualHTML(f) {
+      let html = '';
+      f.steps.forEach(s => {
+        if (s.k === 'table') {
+          html += '<div class="col-12">' +
+            '<div class="d-flex justify-content-between align-items-center mb-2">' +
+            '<label class="lbl mb-0"><span class="step tone">' + s.n + '</span> Add products for this order <span class="text-muted fw-normal">(one per row)</span></label>' +
+            '<button type="button" class="btn btn-ghost btn-sm" onclick="addOutRow()"><i class="fas fa-plus me-1"></i> Add row</button></div>' +
+            '<div class="table-responsive"><table class="table table-bordered bg-white mb-1 out-table"><thead><tr>' +
+            '<th style="width:62%">Product no. / name</th><th style="width:28%">Qty</th><th style="width:10%" class="text-center">Remove</th></tr></thead>' +
+            '<tbody id="outBody"></tbody></table></div>' +
+            '<div class="text-end small text-muted"><span class="step tone wide">6</span> All products entered for this order</div></div>';
+        } else {
+          html += fieldHTML(s);
+        }
+      });
+      if (currentFlow === 'TRANSFER') html += '<div class="col-12"><div id="t_note" class="small text-muted"></div></div>';
+      return html;
+    }
+
+    // One select-style input for the order-linked form
+    function linkField(id, n, label, ph, list, kind, hint) {
+      return '<div class="col-md-6"><label class="lbl" for="' + id + '"><span class="step tone">' + n + '</span>' + esc(label) +
+        (hint ? ' <span class="text-muted fw-normal">' + esc(hint) + '</span>' : '') + '</label>' +
+        '<input type="text" id="' + id + '" list="' + list + '" class="form-control' + (kind === 'no' ? ' fw-semibold' : '') +
+        '" placeholder="' + esc(ph) + '" autocomplete="off" data-link="' + kind + '">' +
+        '<div class="field-hint"' + (kind === 'no' || kind === 'po' ? ' id="l_' + kind + 'Hint"' : '') + '></div></div>';
+    }
+
+    function linkedHTML() {
+      const L = LINK[currentFlow];
+      const info = extInfo[L.extKey];
+      let html = '';
+      if (extInfo.error || (info && !info.ok)) {
+        html += '<div class="col-12"><div class="alert alert-warning small py-2 mb-0">The ' + L.sheet + ' could not be read: ' +
+          esc(extInfo.error || info.error) + '. Use Manual entry or press Refresh.</div></div>';
+      }
+      if (currentFlow === 'INWARD') {
+        html += linkField('l_party', '3', 'Select vendor', 'Select or type vendor', 'dl-l-party', 'party', '');
+        html += linkField('l_item', '4', 'Select item name', 'Select or type item', 'dl-l-item', 'item', '(optional)');
+        html += linkField('l_cust', '5', 'Select customer', 'Select or type customer', 'dl-l-cust', 'cust', '(auto-fills from PO)');
+        html += linkField('l_no', '6', L.noLabel, L.noPh, 'dl-l-no', 'no', '(open orders)');
+      } else {
+        html += linkField('l_party', '3', L.partyLabel, L.partyPh, 'dl-l-party', 'party', '');
+        html += linkField('l_no', '4', L.noLabel, L.noPh, 'dl-l-no', 'no', '(open orders)');
+        html += linkField('l_po', '5', 'Select PO no.', 'PO no. linked to this PI', 'dl-l-po', 'po', '(POs of the selected PI)');
+      }
+      html += '<div class="col-12" id="l_close"></div>';
+      html += '<div class="col-12" id="l_info"></div>';
+      html += '<div class="col-12" id="l_table"></div>';
+      return html;
+    }
+
+    function renderFlow() {
+      const f = FLOWS[currentFlow];
+      const L = LINK[currentFlow];
+      currentOrder = null;
+      currentPO = null;
+      $('flowPanel').style.setProperty('--tone', f.color);
+
+      let html = '<div class="flow-head"><span class="dot"></span><b>' + f.label + '</b><span>' + f.sub + '</span>';
+      if (L) {
+        html += '<div class="segment ms-auto" role="group" aria-label="Entry mode">' +
+          '<button type="button" class="' + (isLinked() ? 'on' : '') + '" onclick="setLinkMode(\'' + L.mode + '\')">' + L.modeLabel + '</button>' +
+          '<button type="button" class="' + (isLinked() ? '' : 'on') + '" onclick="setLinkMode(\'MANUAL\')">Manual entry</button></div>';
+      }
+      html += '</div><div class="row g-3">';
+      html += isLinked() ? linkedHTML() : manualHTML(f);
+      html += '<div class="col-12"><label class="lbl" for="f_remarks">Remarks <span class="text-danger fw-normal">(required)</span></label>' +
+        '<input type="text" id="f_remarks" class="form-control" placeholder="Vehicle no., challan no., notes"></div>';
+      html += '</div>';
+      $('flowBody').innerHTML = html;
+
+      if (isLinked()) {
+        refreshLinkLists();
+      } else {
+        if (currentFlow === 'OUTWARD') addOutRow();
+        if (currentFlow === 'TRANSFER' && val('step1Location')) $('f_fromUnit').value = val('step1Location');
+        if (currentFlow === 'TRANSFER') refreshTransferLists(false);
+        refreshDependentLists();
+      }
+    }
+
+    function addOutRow() {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><input type="text" list="dl-product" class="form-control out-prod" placeholder="Select existing product" data-master="product" autocomplete="off"><div class="field-hint"></div></td>' +
+        '<td><input type="number" class="form-control out-qty fw-bold" step="any" min="0" placeholder="Qty" inputmode="decimal"></td>' +
+        '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeOutRow(this)" title="Remove row"><i class="fas fa-xmark"></i></button></td>';
+      $('outBody').appendChild(tr);
+    }
+
+    function removeOutRow(btn) {
+      const body = $('outBody');
+      if (body.rows.length <= 1) {
+        const tr = btn.closest('tr');
+        tr.querySelectorAll('input').forEach(i => { i.value = ''; });
+        tr.querySelector('.field-hint').textContent = '';
+        return;
+      }
+      btn.closest('tr').remove();
+    }
+
+    /* ---------- Order-linked entry (Inward against PO, Outward against PI) ---------- */
+    function linkVal(k) { return val('l_' + k); }
+
+    // Name shown for a PO / PI line.
+    // Inward: PO description is the item name (never the inventory name).
+    // Outward: product code / name as before.
+    function lineName(line) {
+      if (line.desc) return line.desc;
+      const inv = findItem(line.item) || findItem(line.code);
+      if (inv) return inv.vendorItemName || inv.customerItemName || line.item;
+      return line.item;
+    }
+
+    function piDescFor(piNo, code) {
+      const c = norm(code);
+      const scan = list => {
+        for (const o of list) {
+          const line = (o.items || []).find(l => norm(l.code) === c && l.desc);
+          if (line) return line.desc;
+        }
+        return '';
+      };
+      const o = findOrder(boot.piOrders, piNo);
+      return (o && scan([o])) || scan(boot.piOrders || []);
+    }
+
+    // Customer of a PI, used when the PO row has no customer
+    function piCustomerFor(piNo) {
+      const p = findOrder(boot.piOrders, piNo);
+      return p ? (p.customer || '') : '';
+    }
+
+    // All POs (open or fully received) raised against a PI. PO sheet column C holds the PI no.
+    function posForPI(piNo) {
+      const n = norm(piNo);
+      return n ? (boot.poOrders || []).filter(o => norm(o.piNo) === n) : [];
+    }
+
+    // The PO line for the same item as a PI line (matched by item name or product code)
+    function poLineFor(po, piLine) {
+      if (!po) return null;
+      const it = ikey(piLine.item), code = ikey(piLine.code);
+      return po.items.find(l => (it && ikey(l.item) === it) || (code && ikey(l.code) === code)) || null;
+    }
+
+    // Flows that run PI → PO (Outward and Packed)
+    function piFlow() { return currentFlow === 'OUTWARD' || currentFlow === 'PACKED'; }
+
+    // Packed: max still allowed on a PO line = PO qty − already packed against that PO
+    function packMax(poLine) { return poLine ? Math.max(0, Math.round((poLine.qty - (poLine.packed || 0)) * 100) / 100) : 0; }
+
+    // Outward / Packed: keep the PO field in step with the selected PI
+    function syncOutPO() {
+      const pi = findOrder(linkOrders(), linkVal('no'));
+      const pos = pi ? posForPI(pi.no) : [];
+      const cur = linkVal('po');
+      if (cur && !pos.some(o => norm(o.no) === norm(cur))) $('l_po').value = '';
+      if (!linkVal('po') && pos.length === 1) $('l_po').value = pos[0].no;
+    }
+
+    function linkOrders() { return boot[LINK[currentFlow].src] || []; }
+    function openOrders() {
+      // Packed: PIs that have a PO with something still left to pack
+      if (currentFlow === 'PACKED') return linkOrders().filter(o => posForPI(o.no).some(po => po.items.some(l => packMax(l) > 0)));
+      return linkOrders().filter(o => o.openItems > 0);
+    }
+
+    // Does a PO / PI line match the typed item name?
+    function lineMatches(line, name) {
+      const n = ikey(name);
+      if (!n) return true;
+      if (ikey(lineName(line)) === n) return true;
+      const inv = findItem(line.item) || {};
+      return [line.item, line.code, line.desc, inv.sku, inv.customerItemName, inv.vendorItemName]
+        .some(x => ikey(x) === n);
+    }
+
+    // Keeps an order only if it matches the current selections.
+    // skip = the field whose own options are being built (so its list stays complete).
+    function linkFilter(o, skip) {
+      if (piFlow()) {
+        const p = linkVal('party');
+        return !p || sameParty(o.customer, p);
+      }
+      if (skip !== 'party') {
+        const v = linkVal('party');
+        if (v && !sameParty(o.vendor, v)) return false;
+      }
+      if (skip !== 'cust') {
+        const c = linkVal('cust');
+        if (c && !sameParty(o.customer, c)) return false;
+      }
+      if (skip !== 'item') {
+        const it = linkVal('item');
+        if (it && !o.items.some(l => l.pending > 0 && lineMatches(l, it))) return false;
+      }
+      return true;
+    }
+
+    function refreshLinkLists() {
+      const pick = skip => openOrders().filter(o => linkFilter(o, skip));
+      const sorted = arr => arr.sort((a, b) => a.localeCompare(b));
+
+      if (currentFlow === 'INWARD') {
+        fillList('dl-l-party', sorted(uniq(pick('party').map(o => o.vendor).filter(Boolean))));
+        fillList('dl-l-cust', sorted(uniq(pick('cust').map(o => o.customer).filter(Boolean))));
+        // Only the open PO lines of the selected vendor, as product names
+        const items = [];
+        pick('item').forEach(o => o.items.forEach(l => { if (l.pending > 0) items.push(oneLine(lineName(l))); }));
+        fillList('dl-l-item', sorted(uniq(items)));
+      } else {
+        fillList('dl-l-party', sorted(uniq(openOrders().map(o => o.customer).filter(Boolean))));
+      }
+
+      const viaPI = piFlow();
+      const packing = currentFlow === 'PACKED';
+      const dl = $('dl-l-no');
+      dl.innerHTML = '';
+      pick('no').forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.no;
+        const poCount = viaPI ? posForPI(o.no).length : 0;
+        opt.label = [o.vendor || o.customer, packing ? '' : o.openItems + ' item(s) pending', poCount ? poCount + ' PO' : '']
+          .filter(Boolean).join(' · ');
+        dl.appendChild(opt);
+      });
+
+      // Outward / Packed: only the POs of the selected PI
+      if (viaPI) {
+        const pl = $('dl-l-po');
+        pl.innerHTML = '';
+        const pi = findOrder(linkOrders(), linkVal('no'));
+        (pi ? posForPI(pi.no) : []).forEach(po => {
+          const opt = document.createElement('option');
+          opt.value = po.no;
+          const tot = po.items.reduce((s, l) => s + l.qty, 0);
+          const got = po.items.reduce((s, l) => s + (packing ? (l.packed || 0) : l.done), 0);
+          opt.label = [po.vendor, (packing ? 'packed ' : 'received ') + fmt(got) + ' / ' + fmt(tot)].filter(Boolean).join(' · ');
+          pl.appendChild(opt);
+        });
+      }
+    }
+
+    // Any change in the order-linked form lands here
+    function onLinkChange(kind) {
+      const typed = findOrder(linkOrders(), linkVal('no'));
+
+      // Picking a PO / PI fills the matching party fields automatically
+      if (kind === 'no' && typed) {
+        if (currentFlow === 'INWARD') {
+          if (typed.vendor) $('l_party').value = typed.vendor;
+          const cust = typed.customer || piCustomerFor(typed.piNo);
+          if (cust) $('l_cust').value = cust;
+        } else {
+          $('l_party').value = typed.customer || '';
+        }
+      }
+      // Clear the PO / PI when the new selection no longer matches it
+      if (kind !== 'no' && kind !== 'po' && typed && !linkFilter(typed, '')) $('l_no').value = '';
+      if (piFlow() && kind !== 'po') syncOutPO();
+
+      refreshLinkLists();
+      onLinkNo();
+    }
+
+    function onLinkNo() {
+      const L = LINK[currentFlow];
+      const hint = $('l_noHint');
+      const no = linkVal('no');
+      hint.className = 'field-hint';
+      hint.textContent = '';
+      currentOrder = null;
+      currentPO = null;
+      $('l_info').innerHTML = '';
+      $('l_close').innerHTML = '';
+      $('l_table').innerHTML = '';
+      const poHint = $('l_poHint');
+      if (poHint) { poHint.className = 'field-hint'; poHint.textContent = ''; }
+      if (!no) return;
+
+      const o = findOrder(linkOrders(), no);
+      if (!o) {
+        hint.textContent = 'Not found in the ' + L.sheet + '.';
+        hint.classList.add('bad');
+        return;
+      }
+      currentOrder = o;
+      if (currentFlow === 'PACKED') {
+        hint.textContent = o.items.length + ' item(s) on this PI';
+        hint.classList.add('ok');
+      } else if (o.closed) {
+        hint.textContent = 'PO is closed. Untick the box below to receive against it again.';
+        hint.classList.add('warn');
+      } else if (o.openItems > 0) {
+        hint.textContent = o.openItems + ' of ' + o.items.length + ' item(s) pending';
+        hint.classList.add('ok');
+      } else {
+        hint.textContent = 'All items on this order are complete.';
+        hint.classList.add('warn');
+      }
+      if (piFlow()) resolveOutPO(o, poHint);
+      renderLinkInfo(o);
+      renderCloseBox(o);
+      renderLinkTable(o);
+    }
+
+    // Outward / Packed: finds the PO typed in step 5 among the POs of the PI and sets currentPO
+    function resolveOutPO(pi, hint) {
+      const pos = posForPI(pi.no);
+      const poNo = linkVal('po');
+      const say = (text, cls) => { if (hint) { hint.textContent = text; hint.classList.add(cls); } };
+      if (!pos.length) {
+        if (currentFlow === 'PACKED') say('No PO is linked to this PI. Packing needs a PO; use Manual entry.', 'bad');
+        else say('No PO is linked to this PI. Items are dispatched from stock.', 'warn');
+        return;
+      }
+      if (!poNo) { say(pos.length + ' PO(s) linked to this PI. Select one.', 'warn'); return; }
+      const po = pos.find(x => norm(x.no) === norm(poNo));
+      if (!po) { say(poNo + ' is not linked to PI ' + pi.no + '.', 'bad'); return; }
+      currentPO = po;
+      say([po.vendor, po.closed || po.openItems === 0 ? 'fully received' : po.openItems + ' item(s) still to receive'].filter(Boolean).join(' · '), 'ok');
+    }
+
+    // Inward only: checkbox that closes / reopens the PO (removes it from the open list)
+    function renderCloseBox(o) {
+      if (currentFlow !== 'INWARD') return;
+      $('l_close').innerHTML =
+        '<div class="form-check form-switch">' +
+        '<input class="form-check-input" type="checkbox" id="chkClosePO"' + (o.closed ? ' checked' : '') +
+        ' onchange="togglePOClosed(this)">' +
+        '<label class="form-check-label fw-semibold" for="chkClosePO">Close this PO (remove from Inward list)</label>' +
+        '</div>';
+    }
+
+    function togglePOClosed(chk) {
+      const want = chk.checked;
+      const no = currentOrder ? currentOrder.no : '';
+      if (!no) { chk.checked = !want; return; }
+      if (!hasGAS) {
+        chk.checked = !want;
+        alert('Preview mode. Saving works only inside the Apps Script web app.');
+        return;
+      }
+      chk.disabled = true;
+      showLoader(true, want ? 'Closing PO…' : 'Reopening PO…');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          showLoader(false);
+          chk.disabled = false;
+          if (res && res.status === 'success') {
+            loadData(false);
+          } else {
+            chk.checked = !want;
+            alert('Could not update PO: ' + ((res && res.message) || 'unknown error'));
+          }
+        })
+        .withFailureHandler(function (err) {
+          showLoader(false);
+          chk.disabled = false;
+          chk.checked = !want;
+          alert('Server error: ' + (err && err.message ? err.message : err));
+        })
+        .setPurchaseOrderClosed(no, want);
+    }
+
+   function renderLinkInfo(o) {
+  const chips = currentFlow === 'INWARD'
+    ? [['Vendor', o.vendor], ['Customer', o.customer || piCustomerFor(o.piNo)], ['PO no.', o.no], ['PO date', o.dateText]]
+    : [['Customer', o.customer], ['PI no.', o.no], ['Customer PO', o.custPO], ['PI date', o.dateText],
+       ['PO no.', currentPO && currentPO.no], ['Vendor', currentPO && currentPO.vendor], ['PO date', currentPO && currentPO.dateText]];
+  $('l_info').innerHTML = '<div class="info-row">' + chips.filter(c => c[1]).map(c =>
+    '<div class="info-chip"><small>' + c[0] + '</small><b>' + esc(c[1]) + '</b></div>').join('') + '</div>';
+}
+
+    // Maximum quantity for a line. Outward is capped by pending and stock.
+    // Inward has no cap, so the user can receive more than pending.
+    // Packed is capped by PO qty − already packed on the selected PO.
+    function linkLimit(line) {
+      if (currentFlow === 'PACKED') return packMax(poLineFor(currentPO, line));
+      if (currentFlow !== 'OUTWARD') return line.pending;
+      return Math.max(0, Math.min(line.pending, stockOf(line.item)));
+    }
+
+    // Packed against PI: items on both the PI and the selected PO, with the PO max
+    function renderPackTable(o) {
+      const L = LINK.PACKED;
+      const po = currentPO;
+      const info = msg => { $('l_table').innerHTML = '<div class="alert alert-info small mb-0"><i class="fas fa-circle-info me-1"></i> ' + msg + '</div>'; };
+      if (!posForPI(o.no).length) return info('No PO is linked to PI ' + esc(o.no) + '. Use Manual entry to record packing.');
+      if (!po) return info('Select the PO no. (step 5) to see its items.');
+
+      const rows = o.items.map((line, i) => ({ line: line, i: i, pl: poLineFor(po, line) })).filter(x => x.pl);
+
+      let html = '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+        '<label class="lbl mb-0"><span class="step tone">6</span> Enter ' + L.verb + ' quantity per item</label>' +
+        '<div class="d-flex gap-2">' +
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="fillAllPending()"><i class="fas fa-check-double me-1"></i> Fill max</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="clearLinkQty()"><i class="fas fa-eraser me-1"></i> Clear</button></div></div>';
+
+      if (!rows.length) {
+        $('l_table').innerHTML = html + '<div class="alert alert-warning small mb-0">None of the items on PO ' + esc(po.no) + ' are on PI ' + esc(o.no) + '.</div>';
+        return;
+      }
+
+      html += '<div class="table-responsive"><table class="table table-bordered bg-white mb-1 out-table l-table"><thead><tr>' +
+        '<th>Item name</th><th class="text-end">PI qty</th><th class="text-end">' + L.heads[0] + '</th>' +
+        '<th class="text-end">' + L.heads[1] + '</th><th class="text-end">' + L.heads[2] + '</th>' +
+        '<th style="width:160px">' + L.inputHead + '</th></tr></thead><tbody>';
+
+      rows.forEach(x => {
+        const line = x.line, pl = x.pl;
+        const max = packMax(pl);
+        const inv = findItem(line.item);
+        const note = inv && norm(inv.displayName) !== norm(line.code) ? '<div class="small text-muted fw-normal">' + esc(inv.displayName) + '</div>' : '';
+        const input = max <= 0
+          ? '<span class="text-success fw-semibold"><i class="fas fa-check me-1"></i>Fully packed</span>'
+          : '<input type="number" class="form-control form-control-sm fw-bold l-qty" data-i="' + x.i + '" step="any" min="0" max="' + max +
+            '" placeholder="Max ' + fmt(max) + '" inputmode="decimal"><div class="l-err small text-danger"></div>';
+        html += '<tr class="' + (max <= 0 ? 'l-done' : '') + '">' +
+          '<td class="fw-semibold">' + esc(line.desc || line.code) + note + '</td>' +
+          '<td class="text-end">' + fmt(line.qty) + '</td>' +
+          '<td class="text-end">' + fmt(pl.qty) + '</td>' +
+          '<td class="text-end">' + fmt(pl.packed || 0) + '</td>' +
+          '<td class="text-end l-pend fw-bold">' + fmt(max) + '</td>' +
+          '<td>' + input + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+      $('l_table').innerHTML = html;
+    }
+
+    function renderLinkTable(o) {
+      if (currentFlow === 'PACKED') return renderPackTable(o);
+      const L = LINK[currentFlow];
+      const out = currentFlow === 'OUTWARD';
+      const itemFilter = currentFlow === 'INWARD' ? linkVal('item') : '';
+      const po = out ? currentPO : null;
+
+      // Outward: the item table opens only after a PO of this PI is picked
+      if (out && !po && posForPI(o.no).length) {
+        $('l_table').innerHTML = '<div class="alert alert-info small mb-0"><i class="fas fa-circle-info me-1"></i> Select the PO no. (step 5) to see its items.</div>';
+        return;
+      }
+
+      const rows = o.items.map((line, i) => ({ line: line, i: i }))
+        .filter(x => !itemFilter || lineMatches(x.line, itemFilter))
+        .filter(x => !po || poLineFor(po, x.line));
+
+      let html = '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+        '<label class="lbl mb-0"><span class="step tone">' + (currentFlow === 'INWARD' ? '7' : '6') + '</span> Enter ' + L.verb + ' quantity per item</label>' +
+        '<div class="d-flex gap-2">' +
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="fillAllPending()"><i class="fas fa-check-double me-1"></i> Fill all pending</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="clearLinkQty()"><i class="fas fa-eraser me-1"></i> Clear</button></div></div>';
+
+      if (!rows.length) {
+        const why = po ? 'None of the items on PO ' + esc(po.no) + ' are on PI ' + esc(o.no) + '.'
+          : 'Item "' + esc(itemFilter) + '" is not on ' + esc(o.no) + '.';
+        $('l_table').innerHTML = html + '<div class="alert alert-warning small mb-0">' + why + '</div>';
+        return;
+      }
+
+      html += '<div class="table-responsive"><table class="table table-bordered bg-white mb-1 out-table l-table"><thead><tr>' +
+        '<th>Item name</th>' +
+        '<th class="text-end">' + L.heads[0] + '</th><th class="text-end">' + L.heads[1] + '</th><th class="text-end">' + L.heads[2] + '</th>' +
+        (po ? '<th class="text-end">PO qty</th><th class="text-end">PO received</th>' : '') +
+        (out ? '<th class="text-end">Stock</th>' : '') +
+        '<th style="width:160px">' + L.inputHead + '</th></tr></thead><tbody>';
+
+      rows.forEach(x => {
+        const line = x.line;
+        const inv = findItem(line.item);
+        const stock = inv ? inv.availableStock : 0;
+        const limit = linkLimit(line);
+        const complete = out && line.pending <= 0;
+        const shown = out ? (line.desc || line.code) : lineName(line);
+
+        let note = '';
+        if (out && inv && norm(inv.displayName) !== norm(line.code)) note = '<div class="small text-muted fw-normal">' + esc(inv.displayName) + '</div>';
+        if (!inv) note = out
+          ? '<div class="small text-danger fw-normal">Not in Inventory</div>'
+          : '<div class="small text-warning-emphasis fw-normal">New item, will be added to Inventory</div>';
+
+        let input;
+        if (complete) input = '<span class="text-success fw-semibold"><i class="fas fa-check me-1"></i>Complete</span>';
+        else if (out && stock <= 0) input = '<span class="text-danger fw-semibold">No stock</span>';
+        else {
+          const attrs = out
+            ? ' max="' + limit + '" placeholder="Max ' + fmt(limit) + '"'
+            : ' placeholder="Qty"';
+          input = '<input type="number" class="form-control form-control-sm fw-bold l-qty" data-i="' + x.i + '" step="any" min="0"' + attrs + ' inputmode="decimal"><div class="l-err small text-danger"></div>';
+        }
+
+        html += '<tr class="' + (complete ? 'l-done' : '') + '">' +
+          '<td class="fw-semibold">' + esc(shown) + note + '</td>' +
+          '<td class="text-end">' + fmt(line.qty) + '</td>' +
+          '<td class="text-end">' + fmt(line.done) + '</td>' +
+          '<td class="text-end l-pend">' + fmt(line.pending) + '</td>' +
+          (po ? (pl => '<td class="text-end">' + fmt(pl.qty) + '</td><td class="text-end">' + fmt(pl.done) + '</td>')(poLineFor(po, line)) : '') +
+          (out ? '<td class="text-end">' + (inv ? fmt(stock) : '—') + '</td>' : '') +
+          '<td>' + input + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+      $('l_table').innerHTML = html;
+    }
+
+    // Inward: no limit on receive quantity.
+    // Outward: quantity must not exceed pending or available stock.
+    // Packed: quantity must not exceed the PO max (PO qty − already packed).
+    function linkQtyError(line, q) {
+      if (currentFlow === 'PACKED') {
+        const max = linkLimit(line);
+        return q > max + 0.0001 ? 'Exceeds max (' + fmt(max) + ')' : '';
+      }
+      if (currentFlow !== 'OUTWARD') return '';
+      if (q <= 0) return '';
+      if (q > line.pending) return 'Exceeds pending (' + fmt(line.pending) + ')';
+      const st = stockOf(line.item);
+      if (q > st) return 'Exceeds stock (' + fmt(st) + ')';
+      return '';
+    }
+
+    function checkLinkQty(inp) {
+      if (!currentOrder) return;
+      const line = currentOrder.items[+inp.dataset.i];
+      const msg = linkQtyError(line, parseFloat(inp.value) || 0);
+      inp.classList.toggle('is-invalid', !!msg);
+      inp.nextElementSibling.textContent = msg;
+    }
+
+    function fillAllPending() {
+      if (!currentOrder) return;
+      document.querySelectorAll('#l_table .l-qty').forEach(inp => {
+        const limit = linkLimit(currentOrder.items[+inp.dataset.i]);
+        inp.value = limit > 0 ? limit : '';
+        checkLinkQty(inp);
+      });
+    }
+
+    function clearLinkQty() {
+      document.querySelectorAll('#l_table .l-qty').forEach(inp => { inp.value = ''; checkLinkQty(inp); });
+    }
+
+    /* ---------- Transfer (through customer) ---------- */
+    function transferItem() { return findItem(val('f_product')) || findItem(val('f_sku')); }
+
+    // Inward entries recorded in Stock_Logs for an Inventory item
+    function inwardLogsFor(it) {
+      if (!it) return [];
+      const keys = {};
+      [it.sku, it.customerItemName, it.vendorItemName, it.displayName].forEach(k => { if (k) keys[ikey(k)] = true; });
+      return logs.filter(l => l.type === 'INWARD' && keys[ikey(l.product)]);
+    }
+
+    // Vendor and customer lists come from the item's Inward entries.
+    // mode 'item': clear vendor / customer that do not fit the new item.
+    // mode 'vendor': clear a customer that does not fit the chosen vendor.
+    function refreshTransferLists(mode) {
+      const vEl = $('f_vendor'), cEl = $('f_customer');
+      if (!vEl || !cEl) return;
+      const it = transferItem();
+      const ins = inwardLogsFor(it);
+      const fromInward = ins.length > 0;
+      const sorted = a => a.sort((x, y) => x.localeCompare(y));
+
+      const vendors = sorted(uniq(ins.map(l => l.vendor).filter(Boolean)));
+      if (fromInward && mode === 'item' && vEl.value && !vendors.some(v => sameParty(v, vEl.value))) vEl.value = '';
+      if (fromInward && !vEl.value && vendors.length === 1) vEl.value = vendors[0];
+
+      // Narrow customers only once the vendor is a complete match
+      const v = vEl.value.trim();
+      const vendorSet = !!v && vendors.some(x => sameParty(x, v));
+      const custs = sorted(uniq(ins.filter(l => !vendorSet || sameParty(l.vendor, v)).map(l => l.customer).filter(Boolean)));
+      if (fromInward && (mode === 'item' || (mode === 'vendor' && vendorSet)) && cEl.value && !custs.some(c => sameParty(c, cEl.value))) cEl.value = '';
+      if (fromInward && !cEl.value && custs.length === 1) cEl.value = custs[0];
+
+      fillList('dl-t-vendor', fromInward ? vendors : boot.vendors);
+      fillList('dl-t-customer', fromInward ? custs : boot.customers);
+      if (vEl.value) updateMasterHint(vEl);
+      if (cEl.value) updateMasterHint(cEl);
+
+      const note = $('t_note');
+      if (note) {
+        note.textContent = !it ? ''
+          : fromInward ? 'Vendor and customer lists come from ' + ins.length + ' Inward entr' + (ins.length === 1 ? 'y' : 'ies') + ' of this item.'
+          : 'No Inward entry found for this item. Showing all vendors and customers.';
+      }
+    }
+
+    // Item name ↔ product number stay in step; then the lists are rebuilt
+    function transferSync(kind) {
+      if (kind === 'product') {
+        const it = findItem(val('f_product'));
+        $('f_sku').value = it ? (it.sku || '') : '';
+        updateMasterHint($('f_sku'));
+      } else if (kind === 'sku') {
+        const it = findItem(val('f_sku'));
+        if (it && findItem(val('f_product')) !== it) {
+          $('f_product').value = it.customerItemName || it.vendorItemName || it.sku;
+          updateMasterHint($('f_product'));
+        }
+      }
+      refreshTransferLists(kind === 'vendor' ? 'vendor' : 'item');
+    }
+
+    /* ---------- "Existing or new" hint under every master field ---------- */
+    function updateMasterHint(el) {
+      const hint = el.parentElement.querySelector('.field-hint');
+      if (!hint) return;
+      const kind = el.dataset.master;
+      const name = el.value.trim();
+      hint.className = 'field-hint';
+      if (!name) { hint.textContent = ''; return; }
+
+      if (kind === 'sku') {
+        const it = findItem(name);
+        if (it) {
+          hint.textContent = 'Existing · in stock ' + fmt(it.availableStock);
+          hint.classList.add('ok');
+        } else {
+          hint.textContent = 'Not found in Inventory.';
+          hint.classList.add('bad');
+        }
+        return;
+      }
+
+      if (kind === 'product') {
+        const it = findItem(name);
+        if (it) {
+          hint.textContent = 'Existing · in stock ' + fmt(it.availableStock) + ' · ' + it.category;
+          hint.classList.add(it.availableStock > 0 ? 'ok' : 'bad');
+        } else if (currentFlow === 'OUTWARD') {
+          hint.textContent = 'Not in Inventory. Available stock is 0.';
+          hint.classList.add('bad');
+        } else {
+          hint.textContent = 'New product. It will be added to Inventory on save.';
+          hint.classList.add('warn');
+        }
+        return;
+      }
+
+      const sheetOrder = (kind === 'vendorPO' && currentFlow === 'INWARD') ? findOrder(boot.poOrders, name)
+        : (kind === 'custOrder' && currentFlow === 'OUTWARD') ? findOrder(boot.piOrders, name) : null;
+      if (sheetOrder) {
+        hint.textContent = 'Found in the ' + (kind === 'vendorPO' ? 'Purchase FMS' : 'PI') + ' sheet. Quantity is checked against pending on save.';
+        hint.classList.add('ok');
+        return;
+      }
+
+      if (known[kind] && known[kind][norm(name)]) {
+        hint.textContent = 'Existing ' + NEW_LABEL[kind];
+        hint.classList.add('ok');
+      } else {
+        hint.textContent = 'New ' + NEW_LABEL[kind] + '. It will be created on save.';
+        hint.classList.add('warn');
+      }
+    }
+
+    function handleFieldEvent(e) {
+      const el = e.target;
+      if (!el || !el.classList) return;
+      if (el.classList.contains('l-qty')) { checkLinkQty(el); return; }
+      if (el.dataset && el.dataset.link) { onLinkChange(el.dataset.link); return; }
+      if (!el.dataset || !el.dataset.master) return;
+      updateMasterHint(el);
+      if (currentFlow === 'TRANSFER' && ['product', 'sku', 'vendor'].indexOf(el.dataset.master) > -1) transferSync(el.dataset.master);
+      if (el.dataset.master === 'customer' || el.dataset.master === 'vendor') {
+        refreshDependentLists();
+        ['custOrder', 'vendorPO'].forEach(k => { const x = $('f_' + k); if (x && x.value) updateMasterHint(x); });
+      }
+    }
+    // 'input' fires while typing and when a datalist option is picked;
+    // 'change' is a fallback so auto-fill always runs after a selection.
+    document.addEventListener('input', handleFieldEvent);
+    document.addEventListener('change', handleFieldEvent);
+
+    function resetEntry() { renderFlow(); }
+
+    /* ---------- collect + validate + review ---------- */
+    function collectLinked(p, errors) {
+      const L = LINK[currentFlow];
+      const o = currentOrder;
+      const isIn = currentFlow === 'INWARD';
+      if (!o) {
+        errors.push('Step ' + (isIn ? '6' : '4') + ': ' + L.noLabel.toLowerCase() + ' from the list.');
+        return;
+      }
+      p.linkMode = L.mode;
+      if (isIn) {
+        p.vendorName = o.vendor || linkVal('party');
+        p.vendorPONo = o.no;
+        p.customerName = o.customer || piCustomerFor(o.piNo) || linkVal('cust');
+        p.customerOrderNo = o.piNo || '';
+        if (!p.vendorName) errors.push('Step 3: select a vendor.');
+      } else {
+        p.customerName = o.customer || linkVal('party');
+        p.customerOrderNo = o.no;
+        if (!p.customerName) errors.push('Step 3: select a customer.');
+        if (currentFlow === 'PACKED' && !posForPI(o.no).length) {
+          errors.push('PI ' + o.no + ' has no PO linked. Use Manual entry to record packing.');
+          return;
+        }
+        if (posForPI(o.no).length && !currentPO) {
+          errors.push('Step 5: select a PO no. linked to PI ' + o.no + '.');
+          return;
+        }
+        if (currentPO) {
+          p.vendorPONo = currentPO.no;
+          p.vendorName = currentPO.vendor || '';
+        }
+      }
+
+      document.querySelectorAll('#l_table .l-qty').forEach(inp => {
+        const q = parseFloat(inp.value) || 0;
+        if (q <= 0) return;
+        const line = o.items[+inp.dataset.i];
+        if (isIn && q > line.pending + 0.0001 && !p.remarks) {
+          errors.push(line.code + ': received ' + fmt(q) + ' is more than pending ' + fmt(line.pending) + '. Remarks are required.');
+          return;
+        }
+        const msg = linkQtyError(line, q);
+        if (msg) { errors.push(line.code + ': ' + msg.toLowerCase() + '.'); return; }
+        p.items.push({
+          // Inward: PO description is the item name. Outward: product code as before.
+          productName: isIn ? lineName(line) : line.item,
+          qty: q,
+          sku: line.code,
+          customerItemName: isIn ? (piDescFor(o.piNo, line.code) || line.desc || '') : (line.desc || ''),
+          vendorItemName: isIn ? (line.desc || '') : ''
+        });
+      });
+      if (!p.items.length && !errors.length) errors.push('Step ' + (isIn ? '7' : '6') + ': enter a quantity for at least one item.');
+    }
+
+    function collectEntry() {
+      const errors = [];
+      const f = FLOWS[currentFlow];
+      const location = val('step1Location');
+      if (!location) errors.push('Step 1: select a location.');
+
+      const p = {
+        txType: currentFlow, location: location, fromUnit: '', toUnit: '',
+        customerName: '', customerOrderNo: '', vendorName: '', vendorPONo: '',
+        remarks: val('f_remarks'), linkMode: '', items: []
+      };
+
+      if (!String(p.remarks || '').trim()) errors.push('Remarks: please enter remarks (vehicle no., challan no., notes).');
+
+      if (isLinked()) {
+        collectLinked(p, errors);
+        return { payload: p, errors: errors };
+      }
+
+      f.steps.forEach(s => {
+        if (s.k === 'table' || s.k === 'product' || s.k === 'qty' || s.k === 'sku') return;
+        const def = FIELDS[s.k];
+        const v = val('f_' + s.k);
+        if (!v) errors.push('Step ' + s.n + ': ' + (s.label || def.label).toLowerCase() + '.');
+        p[def.key] = v;
+      });
+
+      if (currentFlow === 'TRANSFER' && p.fromUnit && p.fromUnit === p.toUnit) {
+        errors.push('From unit and to unit cannot be the same.');
+      }
+
+      if (currentFlow === 'OUTWARD') {
+        document.querySelectorAll('#outBody tr').forEach((tr, i) => {
+          const name = tr.querySelector('.out-prod').value.trim();
+          const qty = parseFloat(tr.querySelector('.out-qty').value) || 0;
+          if (!name && !qty) return;
+          if (!name || qty <= 0) { errors.push('Row ' + (i + 1) + ': enter a product and a quantity above 0.'); return; }
+          p.items.push({ productName: name, qty: qty });
+        });
+        if (!p.items.length && !errors.length) errors.push('Step 5: add at least one product with quantity.');
+      } else {
+        const name = val('f_product');
+        const qty = parseFloat(val('f_qty')) || 0;
+        const stepP = f.steps.find(s => s.k === 'product');
+        const stepQ = f.steps.find(s => s.k === 'qty');
+        if (!name) errors.push('Step ' + stepP.n + ': select a product.');
+        if (qty <= 0) errors.push('Step ' + stepQ.n + ': enter a quantity above 0.');
+        const line = { productName: name, qty: qty };
+        // Transfer: product number must belong to the chosen item
+        if (currentFlow === 'TRANSFER') {
+          const sku = val('f_sku');
+          const byName = findItem(name), bySku = sku ? findItem(sku) : null;
+          if (sku && !bySku) errors.push('Step 4: product number ' + sku + ' is not in Inventory.');
+          else if (sku && byName && byName !== bySku) errors.push('Step 4: product number does not match the item name.');
+          if (sku) line.sku = sku;
+        }
+        if (name && qty > 0) p.items.push(line);
+      }
+      return { payload: p, errors: errors };
+    }
+
+    function reviewEntry() {
+      const r = collectEntry();
+      if (r.errors.length) {
+        alert('Please fix the following:\n\n• ' + r.errors.join('\n• '));
+        return;
+      }
+      const p = r.payload;
+      pending = p;
+
+      const agg = {};
+      p.items.forEach(it => {
+        const k = norm(it.productName);
+        agg[k] = agg[k] || { name: it.productName, qty: 0 };
+        agg[k].qty += it.qty;
+      });
+
+      let block = false;
+      const newRecords = [];
+      const warns = [];
+
+      if (p.customerName && !known.customer[norm(p.customerName)]) newRecords.push('Customer: <b>' + esc(p.customerName) + '</b>');
+      if (p.vendorName && !known.vendor[norm(p.vendorName)]) newRecords.push('Vendor: <b>' + esc(p.vendorName) + '</b>');
+      if (p.customerOrderNo && !known.custOrder[norm(p.customerOrderNo)]) newRecords.push('Customer order no.: <b>' + esc(p.customerOrderNo) + '</b>');
+      if (p.vendorPONo && !known.vendorPO[norm(p.vendorPONo)]) newRecords.push('Vendor PO no.: <b>' + esc(p.vendorPONo) + '</b>');
+
+      Object.keys(agg).forEach(k => {
+        const a = agg[k];
+        const item = findItem(a.name);
+        const avail = item ? item.availableStock : 0;
+        if (!item && p.txType !== 'OUTWARD') newRecords.push('Inventory item: <b>' + esc(a.name) + '</b>');
+        if (p.txType === 'OUTWARD' && a.qty > avail) {
+          block = true;
+          warns.push('<span class="text-danger"><b>' + esc(a.name) + '</b>: outward ' + fmt(a.qty) + ' exceeds available stock ' + fmt(avail) + '.</span>');
+        }
+      });
+      if (p.txType !== 'INWARD' && p.txType !== 'OUTWARD') {
+        warns.push('This entry is saved in the ledger. Inventory stock totals are not changed for ' + FLOWS[p.txType].label.toLowerCase() + '.');
+      }
+
+      // Inward against PO: show PO no. (not PI no.)
+      const inLinked = p.txType === 'INWARD' && p.linkMode === 'PO';
+      const head = [
+        ['Type', FLOWS[p.txType].label + (p.linkMode ? ' (against ' + p.linkMode + ')' : '')],
+        [p.txType === 'TRANSFER' ? 'From unit' : 'Location', p.txType === 'TRANSFER' ? p.fromUnit : p.location],
+        ['To unit', p.toUnit], ['Vendor', p.vendorName], ['Customer', p.customerName],
+        inLinked ? ['PO no.', p.vendorPONo] : ['PI / order no.', p.customerOrderNo],
+        inLinked ? null : [p.txType === 'OUTWARD' || p.txType === 'PACKED' ? 'PO no.' : 'Vendor PO', p.vendorPONo],
+        ['Remarks', p.remarks]
+      ].filter(x => x && x[1]).map(x => '<div class="col-6"><span class="text-muted">' + x[0] + ':</span> <b>' + esc(x[1]) + '</b></div>').join('');
+
+      let html = '<div class="panel panel-body mb-3 small"><div class="row g-2">' + head + '</div></div>' +
+        '<table class="table table-bordered bg-white small"><thead class="table-light"><tr><th>Item</th><th class="text-end" style="width:22%">Qty</th></tr></thead><tbody>' +
+        p.items.map(it => '<tr><td class="fw-semibold">' + esc(it.productName) + '</td><td class="text-end fw-bold">' + fmt(it.qty) + '</td></tr>').join('') +
+        '</tbody></table>';
+      if (newRecords.length) html += '<div class="alert alert-info small"><b>New records to be created:</b><br>' + newRecords.map(x => '• ' + x).join('<br>') + '</div>';
+      if (warns.length) html += '<div class="alert alert-warning small mb-0">' + warns.join('<br>') + '</div>';
+
+      $('reviewBody').innerHTML = html;
+      $('confirmBtn').disabled = block;
+      $('confirmBtn').textContent = block ? 'Not enough stock' : 'Save entry';
+      bootstrap.Modal.getOrCreateInstance($('reviewModal')).show();
+    }
+
+    function confirmAndSave() {
+      if (saving || !pending) return;
+      if (!hasGAS) { alert('Preview mode. Saving works only inside the Apps Script web app.'); return; }
+      saving = true;
+      bootstrap.Modal.getOrCreateInstance($('reviewModal')).hide();
+      showLoader(true, 'Saving entry…');
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          saving = false;
+          showLoader(false);
+          if (res && res.status === 'success') {
+            $('successMsg').textContent = 'Voucher ' + res.voucherNo + ' · ' + res.itemCount + ' line(s) recorded.';
+            $('successNotes').innerHTML =
+              (res.created || []).map(w => '<div class="text-success">+ ' + esc(w) + '</div>').join('') +
+              (res.warnings || []).map(w => '<div class="text-warning-emphasis">• ' + esc(w) + '</div>').join('');
+            bootstrap.Modal.getOrCreateInstance($('successModal')).show();
+            pending = null;
+            loadData(false);
+          } else {
+            alert('Could not save: ' + ((res && res.message) || 'unknown error'));
+          }
+        })
+        .withFailureHandler(function (err) {
+          saving = false;
+          showLoader(false);
+          alert('Server error: ' + (err && err.message ? err.message : err));
+        })
+        .saveStockEntry(pending);
+    }
+
+    /* =========================================================
+       LIVE STOCK
+    ========================================================= */
+    function setStockFilter(f) {
+      stockFilter = f;
+      document.querySelectorAll('#stockFilters button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+      renderStock();
+    }
+
+    function stockList() {
+      const q = norm($('stockSearch').value);
+      return masterItems.filter(it => {
+        if (stockFilter !== 'all' && stockStatus(it) !== stockFilter) return false;
+        if (q && [it.sku, it.displayName, it.customerItemName, it.vendorItemName, it.category].map(norm).join(' ').indexOf(q) === -1) return false;
+        return true;
+      });
+    }
+
+    function renderStock() {
+      const list = stockList();
+      $('stockCount').textContent = list.length + ' of ' + masterItems.length + ' items';
+      if (!list.length) {
+        $('stockGrid').innerHTML = '<div class="empty-note" style="grid-column:1/-1">No matching products.</div>';
+        return;
+      }
+      const label = { in: 'In stock', low: 'Low', out: 'Out of stock' };
+      $('stockGrid').innerHTML = list.map(it => {
+        const st = stockStatus(it);
+        const pct = it.maxLevel > 0 ? Math.max(0, Math.min(100, (it.availableStock / it.maxLevel) * 100)) : (it.availableStock > 0 ? 100 : 0);
+        const desc = it.customerItemName || it.vendorItemName || '';
+        return '<div class="stock-card ' + st + '">' +
+          '<div class="d-flex justify-content-between align-items-center"><span class="cat">' + esc(it.category) + '</span><span class="pill ' + st + '">' + label[st] + '</span></div>' +
+          '<h4 title="' + esc(it.displayName) + '">' + esc(it.displayName) + '</h4>' +
+          (desc && desc !== it.displayName ? '<div class="dsc" title="' + esc(desc) + '">' + esc(desc) + '</div>' : '') +
+          '<div class="bal">' + fmt(it.availableStock) + '</div>' +
+          '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
+          '<div class="foot">Opening ' + fmt(it.openingStock) + ' · In ' + fmt(it.inwardTotal) + ' · Out ' + fmt(it.outwardTotal) +
+          (it.maxLevel > 0 ? ' · Max ' + fmt(it.maxLevel) : '') + '</div></div>';
+      }).join('');
+    }
+
+    function exportStockCSV() {
+      const rows = [['SKU code', 'Customer item name', 'Vendor item name', 'Category', 'Opening', 'Inward', 'Outward', 'Available', 'Max level', 'Status']];
+      stockList().forEach(it => rows.push([it.sku, it.customerItemName, it.vendorItemName, it.category, it.openingStock, it.inwardTotal, it.outwardTotal, it.availableStock, it.maxLevel, stockStatus(it)]));
+      downloadCSV('Shreeji_Live_Stock_' + keyOf(new Date()) + '.csv', rows);
+    }
+
+    /* =========================================================
+       LEDGER
+    ========================================================= */
+    function ledgerRows() {
+      const type = $('fType').value;
+      const from = $('fFrom').value;
+      const to = $('fTo').value;
+      const q = norm($('fText').value);
+      return logs.filter(r => {
+        if (type && r.type !== type) return false;
+        if ((from || to) && !r.dateKey) return false;
+        if (from && r.dateKey < from) return false;
+        if (to && r.dateKey > to) return false;
+        if (q) {
+          const hay = norm([r.voucher, r.customer, r.vendor, r.custOrder, r.vendorPO, r.product, r.location, r.toUnit, r.remarks].join(' '));
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      }).slice().reverse();
+    }
+
+    function renderLedger() {
+      const rows = ledgerRows();
+      const sum = { INWARD: 0, OUTWARD: 0, REJECTION: 0, TRANSFER: 0, PACKED: 0 };
+      rows.forEach(r => { if (sum[r.type] !== undefined) sum[r.type] += r.qty; });
+
+      $('ledgerKpis').innerHTML = [
+        ['Inward', sum.INWARD, 'var(--c-in)'], ['Outward', sum.OUTWARD, 'var(--c-out)'],
+        ['Rejection', sum.REJECTION, 'var(--c-rej)'], ['Transfer', sum.TRANSFER, 'var(--c-tr)'], ['Packed', sum.PACKED, 'var(--c-pk)']
+      ].map(k => '<div class="kpi"><small>' + k[0] + '</small><b style="color:' + k[2] + '">' + fmt(k[1]) + '</b></div>').join('');
+
+      const LIMIT = 500;
+      $('ledgerCount').textContent = rows.length + ' entries' + (rows.length > LIMIT ? ' (showing latest ' + LIMIT + '; export for all)' : '');
+
+      $('ledgerBody').innerHTML = rows.length ? rows.slice(0, LIMIT).map(r =>
+        '<tr>' +
+        '<td class="text-nowrap text-muted">' + esc(r.ts) + '</td>' +
+        '<td class="fw-semibold" style="color:var(--brand)">' + esc(r.voucher) + '</td>' +
+        '<td>' + esc(r.location) + '</td>' +
+        '<td>' + (esc(r.toUnit) || '—') + '</td>' +
+        '<td><span class="tag ' + esc(r.type) + '">' + esc(r.type) + '</span></td>' +
+        '<td class="fw-semibold">' + (esc(r.customer) || '—') + '</td>' +
+        '<td>' + (esc(r.vendor) || '—') + '</td>' +
+        '<td class="fw-semibold">' + esc(r.product) + '</td>' +
+        '<td>' + (esc(r.custOrder) || '—') + '</td>' +
+        '<td>' + (esc(r.vendorPO) || '—') + '</td>' +
+        '<td class="text-end fw-bold">' + fmt(r.qty) + '</td>' +
+        '<td class="text-muted">' + esc(r.remarks) + '</td></tr>'
+      ).join('') : '<tr><td colspan="12" class="text-center text-muted py-5">No records found.</td></tr>';
+    }
+
+    function resetLedgerFilters() {
+      $('fType').value = ''; $('fFrom').value = ''; $('fTo').value = ''; $('fText').value = '';
+      renderLedger();
+    }
+
+    function exportLedgerCSV() {
+      const rows = [['Timestamp', 'Voucher No', 'From Unit / Location', 'To Unit', 'Transaction Type', 'Customer Name', 'Vendor Name', 'Item Name', 'Customer Order No', 'Vendor PO No', 'Quantity', 'Remarks']];
+      ledgerRows().forEach(r => rows.push([r.ts, r.voucher, r.location, r.toUnit, r.type, r.customer, r.vendor, r.product, r.custOrder, r.vendorPO, r.qty, r.remarks]));
+      downloadCSV('Shreeji_Ledger_' + keyOf(new Date()) + '.csv', rows);
+    }
+
+    /* =========================================================
+       ITEM REPORT
+    ========================================================= */
+    let reportCache = [];
+
+    function reportRows() {
+      const from = $('rFrom').value;
+      const to = $('rTo').value;
+      const q = norm($('rText').value);
+      const only = $('rOnly').checked;
+      const map = {};
+
+      masterItems.forEach(it => {
+        map[norm(it.displayName)] = { name: it.displayName, item: it, IN: 0, OUT: 0, REJ: 0, PCK: 0, TRF: 0 };
+      });
+
+      logs.forEach(l => {
+        if (from && (!l.dateKey || l.dateKey < from)) return;
+        if (to && (!l.dateKey || l.dateKey > to)) return;
+        const it = findItem(l.product);
+        const key = norm(it ? it.displayName : l.product);
+        if (!map[key]) map[key] = { name: it ? it.displayName : l.product, item: it, IN: 0, OUT: 0, REJ: 0, PCK: 0, TRF: 0 };
+        const m = map[key];
+        if (l.type === 'INWARD') m.IN += l.qty;
+        else if (l.type === 'OUTWARD') m.OUT += l.qty;
+        else if (l.type === 'REJECTION') m.REJ += l.qty;
+        else if (l.type === 'PACKED') m.PCK += l.qty;
+        else if (l.type === 'TRANSFER') m.TRF += l.qty;
+      });
+
+      return Object.keys(map).map(k => map[k]).filter(m => {
+        const moved = m.IN + m.OUT + m.REJ + m.PCK + m.TRF;
+        if (only && moved === 0) return false;
+        if (q && (norm(m.name) + ' ' + norm(m.item ? m.item.category : '') + ' ' + norm(m.item ? (m.item.customerItemName + ' ' + m.item.vendorItemName) : '')).indexOf(q) === -1) return false;
+        return true;
+      }).sort((a, b) => {
+        const ta = a.IN + a.OUT + a.REJ + a.PCK + a.TRF;
+        const tb = b.IN + b.OUT + b.REJ + b.PCK + b.TRF;
+        return tb - ta || a.name.localeCompare(b.name);
+      });
+    }
+
+    function renderReport() {
+      const rows = reportRows();
+      reportCache = rows;
+
+      const t = { IN: 0, OUT: 0, REJ: 0, PCK: 0, TRF: 0 };
+      rows.forEach(r => { t.IN += r.IN; t.OUT += r.OUT; t.REJ += r.REJ; t.PCK += r.PCK; t.TRF += r.TRF; });
+
+      $('reportKpis').innerHTML = [
+        ['Inward', t.IN, 'var(--c-in)'], ['Outward', t.OUT, 'var(--c-out)'], ['Rejection', t.REJ, 'var(--c-rej)'],
+        ['Packed', t.PCK, 'var(--c-pk)'], ['Transfer', t.TRF, 'var(--c-tr)'], ['Net (In − Out)', t.IN - t.OUT, 'var(--brand)']
+      ].map(k => '<div class="kpi"><small>' + k[0] + '</small><b style="color:' + k[2] + '">' + fmt(k[1]) + '</b></div>').join('');
+
+      $('reportCount').textContent = rows.length + ' items';
+
+      $('reportBody').innerHTML = rows.length ? rows.map((r, i) => {
+        const net = r.IN - r.OUT;
+        return '<tr style="cursor:pointer" title="View ledger entries" onclick="openItemLedger(' + i + ')">' +
+          '<td class="fw-semibold" style="color:var(--brand)">' + esc(r.name) + '</td>' +
+          '<td class="text-muted">' + (r.item ? esc(r.item.category) : 'Not in Inventory') + '</td>' +
+          '<td class="text-end">' + (r.item ? fmt(r.item.openingStock) : '—') + '</td>' +
+          '<td class="text-end fw-bold" style="color:var(--c-in)">' + fmt(r.IN) + '</td>' +
+          '<td class="text-end fw-bold" style="color:var(--c-out)">' + fmt(r.OUT) + '</td>' +
+          '<td class="text-end fw-bold" style="color:var(--c-rej)">' + fmt(r.REJ) + '</td>' +
+          '<td class="text-end fw-bold" style="color:var(--c-pk)">' + fmt(r.PCK) + '</td>' +
+          '<td class="text-end fw-bold" style="color:var(--c-tr)">' + fmt(r.TRF) + '</td>' +
+          '<td class="text-end fw-bold" style="color:' + (net < 0 ? 'var(--danger)' : 'var(--accent)') + '">' + fmt(net) + '</td>' +
+          '<td class="text-end fw-bold">' + (r.item ? fmt(r.item.availableStock) : '—') + '</td></tr>';
+      }).join('') : '<tr><td colspan="10" class="text-center text-muted py-5">No items found for these filters.</td></tr>';
+    }
+
+    function resetReportFilters() {
+      $('rText').value = ''; $('rFrom').value = ''; $('rTo').value = ''; $('rOnly').checked = true;
+      renderReport();
+    }
+
+    function openItemLedger(i) {
+      const r = reportCache[i];
+      if (!r) return;
+      $('fType').value = '';
+      $('fText').value = r.name;
+      $('fFrom').value = $('rFrom').value;
+      $('fTo').value = $('rTo').value;
+      showView('LEDGER');
+    }
+
+    function exportReportCSV() {
+      const rows = [['Item', 'Category', 'Opening', 'Inward', 'Outward', 'Rejection', 'Packed', 'Transfer', 'Net (In - Out)', 'Current stock']];
+      reportRows().forEach(r => rows.push([
+        r.name, r.item ? r.item.category : '', r.item ? r.item.openingStock : '',
+        r.IN, r.OUT, r.REJ, r.PCK, r.TRF, r.IN - r.OUT, r.item ? r.item.availableStock : ''
+      ]));
+      downloadCSV('Shreeji_Item_Report_' + keyOf(new Date()) + '.csv', rows);
+    }
+
+    /* =========================================================
+       INSIGHTS
+    ========================================================= */
+    function renderInsights() {
+      const outN = masterItems.filter(i => stockStatus(i) === 'out').length;
+      const lowN = masterItems.filter(i => stockStatus(i) === 'low').length;
+      let tIn = 0, tOut = 0;
+      logs.forEach(l => { if (l.type === 'INWARD') tIn += l.qty; else if (l.type === 'OUTWARD') tOut += l.qty; });
+
+      $('insightKpis').innerHTML = [
+        ['Items', masterItems.length, 'var(--brand)'], ['Low stock', lowN, 'var(--warn)'], ['Out of stock', outN, 'var(--danger)'],
+        ['Total inward', tIn, 'var(--c-in)'], ['Total outward', tOut, 'var(--c-out)']
+      ].map(k => '<div class="kpi"><small>' + k[0] + '</small><b style="color:' + k[2] + '">' + fmt(k[1]) + '</b></div>').join('');
+
+      if (typeof Chart === 'undefined') return;
+
+      const tally = {};
+      logs.forEach(l => { if (l.type === 'OUTWARD') tally[l.product] = (tally[l.product] || 0) + l.qty; });
+      const top = Object.keys(tally).map(k => [k, tally[k]]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const labels = top.map(t => t[0]);
+      const data = top.map(t => t[1]);
+      const palette = ['#1e3a5f', '#0d9488', '#2c5282', '#b45309', '#6b7280', '#38a3a5', '#9a3412', '#64748b'];
+      const has = top.length > 0;
+
+      ['Donut', 'Bar'].forEach(n => {
+        $('ch' + n).parentElement.classList.toggle('d-none', !has);
+        $('empty' + n).classList.toggle('d-none', has);
+      });
+
+      if (charts.donut) charts.donut.destroy();
+      if (charts.bar) charts.bar.destroy();
+      charts.donut = null;
+      charts.bar = null;
+      if (has) {
+        charts.donut = new Chart($('chDonut'), {
+          type: 'doughnut',
+          data: { labels: labels, datasets: [{ data: data, backgroundColor: palette, borderWidth: 2, borderColor: '#fff' }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+        });
+        charts.bar = new Chart($('chBar'), {
+          type: 'bar',
+          data: { labels: labels, datasets: [{ data: data, backgroundColor: palette, borderRadius: 6 }] },
+          options: {
+            indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, grid: { color: '#eef2f7' } }, y: { ticks: { font: { size: 11 } } } }
+          }
+        });
+      }
+
+      const days = [], inMap = {}, outMap = {};
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const k = keyOf(d);
+        days.push({ k: k, label: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) });
+        inMap[k] = 0; outMap[k] = 0;
+      }
+      logs.forEach(l => {
+        if (l.type === 'INWARD' && inMap[l.dateKey] !== undefined) inMap[l.dateKey] += l.qty;
+        if (l.type === 'OUTWARD' && outMap[l.dateKey] !== undefined) outMap[l.dateKey] += l.qty;
+      });
+      if (charts.trend) charts.trend.destroy();
+      charts.trend = new Chart($('chTrend'), {
+        type: 'line',
+        data: {
+          labels: days.map(d => d.label),
+          datasets: [
+            { label: 'Inward', data: days.map(d => inMap[d.k]), borderColor: '#0d9488', backgroundColor: 'rgba(13,148,136,.12)', fill: true, tension: .3 },
+            { label: 'Outward', data: days.map(d => outMap[d.k]), borderColor: '#2c5282', backgroundColor: 'rgba(44,82,130,.10)', fill: true, tension: .3 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales: { y: { beginAtZero: true, grid: { color: '#eef2f7' } }, x: { grid: { display: false } } }
+        }
+      });
+    }
+
+    /* =========================================================
+       INIT
+    ========================================================= */
+    window.addEventListener('load', function () {
+      renderTypeSwitch();
+      renderFlow();
+      loadData(true);
+    });
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('tile')) {
+        e.preventDefault(); e.target.click();
+      }
+    });
+  </script>
+</body>
+</html>
