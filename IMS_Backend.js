@@ -12,7 +12,8 @@
  *   Inventory        Item master (headers in row 2, items from row 3)
  *   Stock_Logs       Every stock movement
  *   Customers        Customer master
- *   Vendors          Vendor master
+ *   Vendors          Vendor master (name, contact person, phone, email, GST, address, city)
+ *   Vendor_Items     Vendor ↔ item map (created by the Vendors tab on first use)
  *   Customer_Orders  Customer order master (linked to customer)
  *   Vendor_POs       Vendor PO master (linked to vendor)
  *   Locations        Units / godowns
@@ -1203,6 +1204,218 @@ function setPurchaseOrderClosed(poNo, closed) {
     return { status: 'success', message: closed ? 'PO closed.' : 'PO reopened.' };
   } catch (err) {
     return { status: 'error', message: err.message };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ================================================================== */
+/*  VENDORS: details, rename, delete, vendor ↔ item map               */
+/* ================================================================== */
+
+// Vendors sheet columns. Columns A–B are unchanged so new vendors added on save still fit.
+const VENDOR_HEADERS = ['Vendor Name', 'Added On', 'Contact Person', 'Phone', 'Email', 'GST No', 'Address', 'City'];
+const VENDOR_KEYS    = ['name', 'addedOn', 'contact', 'phone', 'email', 'gst', 'address', 'city'];
+const VMAP_SHEET     = 'Vendor_Items';
+const VMAP_HEADERS   = ['Vendor Name', 'Item (SKU / name)', 'Added On'];
+
+/** Vendors sheet with the detail columns added to row 1 when missing. */
+function getVendorSheet_(ss) {
+  const sh = ss.getSheetByName(SH.VEND);
+  const cur = sh.getRange(1, 1, 1, VENDOR_HEADERS.length).getDisplayValues()[0];
+  const missing = VENDOR_HEADERS.some(function (h, i) { return !String(cur[i] || '').trim(); });
+  if (missing) {
+    const row = VENDOR_HEADERS.map(function (h, i) { return String(cur[i] || '').trim() || h; });
+    styleHeader_(sh.getRange(1, 1, 1, row.length).setValues([row]));
+  }
+  return sh;
+}
+
+/** Vendor_Items sheet (vendor ↔ item map), created on first use. */
+function getVendorMapSheet_(ss) {
+  let sh = ss.getSheetByName(VMAP_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(VMAP_SHEET);
+    styleHeader_(sh.getRange(1, 1, 1, VMAP_HEADERS.length).setValues([VMAP_HEADERS]));
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(1, 260);
+    sh.setColumnWidth(2, 260);
+  }
+  return sh;
+}
+
+function readVendorRows_(sh) {
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  const out = [];
+  sh.getRange(2, 1, last - 1, VENDOR_HEADERS.length).getValues().forEach(function (r, i) {
+    const name = String(r[0] || '').trim();
+    if (!name) return;
+    const v = { row: i + 2 };
+    VENDOR_KEYS.forEach(function (k, j) {
+      const c = r[j];
+      v[k] = c instanceof Date ? Utilities.formatDate(c, TZ, 'dd-MM-yyyy HH:mm') : String(c === null || c === undefined ? '' : c).trim();
+    });
+    out.push(v);
+  });
+  return out;
+}
+
+function readVendorMap_(sh) {
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, 3).getValues()
+    .map(function (r) { return { vendor: String(r[0] || '').trim(), item: String(r[1] || '').trim(), addedOn: r[2] }; })
+    .filter(function (m) { return m.vendor && m.item; });
+}
+
+function vendorPayload_(ss) {
+  return {
+    vendors: readVendorRows_(getVendorSheet_(ss)).map(function (v) { delete v.row; return v; }),
+    map: readVendorMap_(getVendorMapSheet_(ss)).map(function (m) { return { vendor: m.vendor, item: m.item }; })
+  };
+}
+
+/** Called from the Vendors tab: vendor details and the vendor ↔ item map. */
+function getVendorData() {
+  try {
+    const ss = getDatabase_();
+    ensureSetup_(ss);
+    const data = vendorPayload_(ss);
+    data.status = 'success';
+    return data;
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+/** Replaces `from` with `to` in one column (rows 2+). Returns the number of cells changed. */
+function renameInColumn_(sh, col, from, to) {
+  if (!sh || sh.getLastRow() < 2 || sh.getLastColumn() < col) return 0;
+  const rng = sh.getRange(2, col, sh.getLastRow() - 1, 1);
+  const vals = rng.getValues();
+  let n = 0;
+  vals.forEach(function (r) {
+    if (lower_(r[0]) === lower_(from)) { r[0] = to; n++; }
+  });
+  if (n) rng.setValues(vals);
+  return n;
+}
+
+/**
+ * Adds or edits a vendor.
+ * p: { originalName, name, contact, phone, email, gst, address, city, updateLogs }
+ * On rename the vendor's item map always follows; with updateLogs the name is
+ * also changed in Stock_Logs (Vendor Name) and Vendor_POs.
+ */
+function saveVendor(p) {
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { return fail_('Server is busy. Please try again in a few seconds.'); }
+  try {
+    p = p || {};
+    const t = function (k) { return String(p[k] || '').trim(); };
+    const name = t('name');
+    const orig = t('originalName');
+    if (!name) return fail_('Vendor name is required.');
+
+    const ss = getDatabase_();
+    ensureSetup_(ss);
+    const sh = getVendorSheet_(ss);
+    const rows = readVendorRows_(sh);
+    const origRec = orig ? rows.find(function (v) { return lower_(v.name) === lower_(orig); }) : null;
+    const dup = rows.find(function (v) { return lower_(v.name) === lower_(name); });
+    if (dup && dup !== origRec) return fail_('A vendor named "' + dup.name + '" already exists.');
+
+    const stamp = Utilities.formatDate(new Date(), TZ, 'dd-MM-yyyy HH:mm');
+    const values = [name, origRec ? origRec.addedOn : stamp, t('contact'), t('phone'), t('email'), t('gst').toUpperCase(), t('address'), t('city')];
+    if (origRec) sh.getRange(origRec.row, 1, 1, values.length).setValues([values]);
+    else sh.getRange(sh.getLastRow() + 1, 1, 1, values.length).setValues([values]);
+
+    const notes = [];
+    if (orig && orig !== name) {
+      const m = renameInColumn_(getVendorMapSheet_(ss), 1, orig, name);
+      if (m) notes.push(m + ' item mapping(s) moved to the new name.');
+      if (p.updateLogs) {
+        const l = renameInColumn_(ss.getSheetByName(SH.LOGS), 7, orig, name);
+        const v = renameInColumn_(ss.getSheetByName(SH.VPO), 2, orig, name);
+        notes.push(l + ' ledger entr' + (l === 1 ? 'y' : 'ies') + ' and ' + v + ' vendor PO record(s) updated.');
+      }
+    }
+    SpreadsheetApp.flush();
+    const data = vendorPayload_(ss);
+    return { status: 'success', message: origRec ? 'Vendor updated.' : 'Vendor added.', notes: notes, renamedLogs: !!(orig && orig !== name && p.updateLogs), data: data };
+  } catch (err) {
+    return fail_(err.message);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Removes a vendor and its item map. Ledger entries keep the vendor name. */
+function deleteVendor(name) {
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { return fail_('Server is busy. Please try again in a few seconds.'); }
+  try {
+    const n = String(name || '').trim();
+    if (!n) return fail_('Vendor name is required.');
+    const ss = getDatabase_();
+    ensureSetup_(ss);
+    const sh = getVendorSheet_(ss);
+    const rec = readVendorRows_(sh).find(function (v) { return lower_(v.name) === lower_(n); });
+    if (!rec) return fail_('"' + n + '" is not in the Vendors master.');
+    sh.deleteRow(rec.row);
+    const removed = writeVendorItems_(ss, n, []);
+    SpreadsheetApp.flush();
+    return { status: 'success', message: 'Vendor deleted.', notes: removed ? [removed + ' item mapping(s) removed.'] : [], data: vendorPayload_(ss) };
+  } catch (err) {
+    return fail_(err.message);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Replaces a vendor's item list in Vendor_Items. Returns the number of old rows removed. */
+function writeVendorItems_(ss, vendor, items) {
+  const sh = getVendorMapSheet_(ss);
+  const all = readVendorMap_(sh);
+  const keep = all.filter(function (m) { return lower_(m.vendor) !== lower_(vendor); });
+  const removed = all.length - keep.length;
+  const stamp = Utilities.formatDate(new Date(), TZ, 'dd-MM-yyyy HH:mm');
+  const prev = {};
+  all.forEach(function (m) { if (lower_(m.vendor) === lower_(vendor)) prev[lower_(m.item)] = m.addedOn; });
+  const seen = {};
+  (items || []).forEach(function (it) {
+    const s = String(it || '').trim();
+    if (!s || seen[lower_(s)]) return;
+    seen[lower_(s)] = true;
+    keep.push({ vendor: vendor, item: s, addedOn: prev[lower_(s)] || stamp });
+  });
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 3).clearContent();
+  if (keep.length) sh.getRange(2, 1, keep.length, 3).setValues(keep.map(function (m) { return [m.vendor, m.item, m.addedOn]; }));
+  return removed;
+}
+
+/** Called from the Vendors tab: saves the full item list mapped to one vendor. */
+function saveVendorItems(vendor, items) {
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { return fail_('Server is busy. Please try again in a few seconds.'); }
+  try {
+    const v = String(vendor || '').trim();
+    if (!v) return fail_('Vendor name is required.');
+    const ss = getDatabase_();
+    ensureSetup_(ss);
+    // A vendor that only appears in the PO sheet is added to the master first
+    const sh = getVendorSheet_(ss);
+    const notes = [];
+    if (!readVendorRows_(sh).some(function (r) { return lower_(r.name) === lower_(v); })) {
+      addMasterIfNew_(sh, v, [], Utilities.formatDate(new Date(), TZ, 'dd-MM-yyyy HH:mm'));
+      notes.push(v + ' added to the Vendors master.');
+    }
+    writeVendorItems_(ss, v, items);
+    SpreadsheetApp.flush();
+    return { status: 'success', message: 'Item mapping saved.', notes: notes, data: vendorPayload_(ss) };
+  } catch (err) {
+    return fail_(err.message);
   } finally {
     lock.releaseLock();
   }

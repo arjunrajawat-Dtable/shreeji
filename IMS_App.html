@@ -266,6 +266,24 @@
     .tag.TRANSFER { background: var(--c-tr); }
     .tag.PACKED { background: var(--c-pk); }
 
+    /* vendors */
+    .vend-list { max-height: 62vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+    .vend-row {
+      border: 1px solid transparent; border-radius: 10px; padding: 8px 10px; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .vend-row:hover { background: #f8fafc; }
+    .vend-row.on { background: #eff6ff; border-color: #bfdbfe; }
+    .vend-row b { font-size: .86rem; color: var(--brand); display: block; }
+    .vend-row small { font-size: .72rem; color: var(--muted); }
+    .vchip {
+      display: inline-flex; align-items: center; gap: 6px; background: #f1f5f9; border: 1px solid var(--border);
+      border-radius: 20px; padding: 4px 6px 4px 11px; font-size: .8rem; font-weight: 600; color: var(--brand);
+    }
+    .vchip button { border: 0; background: transparent; color: var(--muted); padding: 0 4px; line-height: 1; }
+    .vchip button:hover { color: var(--danger); }
+    .vsec { font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin: 4px 0 8px; }
+
     /* insights */
     .chart-box { height: 330px; position: relative; }
     .empty-note { color: var(--muted); text-align: center; padding: 60px 10px; font-size: .9rem; }
@@ -310,6 +328,7 @@
         <div class="tile" tabindex="0" onclick="showView('LEDGER')"><div class="ic" style="background:var(--brand-light)"><i class="fas fa-table-list"></i></div>Ledger</div>
         <div class="tile" tabindex="0" onclick="showView('REPORT')"><div class="ic" style="background:var(--c-tr)"><i class="fas fa-scale-balanced"></i></div>Item report</div>
         <div class="tile" tabindex="0" onclick="showView('INSIGHTS')"><div class="ic" style="background:var(--accent)"><i class="fas fa-chart-pie"></i></div>Insights</div>
+        <div class="tile" tabindex="0" onclick="showView('VENDORS')"><div class="ic" style="background:var(--c-pk)"><i class="fas fa-handshake"></i></div>Vendors</div>
       </div>
     </div>
   </div>
@@ -328,6 +347,7 @@
         <button id="nav-LEDGER" onclick="showView('LEDGER')"><i class="fas fa-table-list"></i><span>Ledger</span></button>
         <button id="nav-REPORT" onclick="showView('REPORT')"><i class="fas fa-scale-balanced"></i><span>Item report</span></button>
         <button id="nav-INSIGHTS" onclick="showView('INSIGHTS')"><i class="fas fa-chart-pie"></i><span>Insights</span></button>
+        <button id="nav-VENDORS" onclick="showView('VENDORS')"><i class="fas fa-handshake"></i><span>Vendors</span></button>
         <button onclick="loadData(true)" title="Reload data from the sheets"><i class="fas fa-rotate"></i><span>Refresh</span></button>
       </nav>
     </header>
@@ -538,6 +558,41 @@
           </div>
         </div>
       </section>
+      <!-- ============ VENDORS ============ -->
+      <section id="v-VENDORS" class="d-none">
+        <div class="view-head">
+          <div>
+            <h2>Vendors</h2>
+            <small id="vendCount"></small>
+          </div>
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <div class="segment" id="vmModeSeg">
+              <button data-m="VENDOR" class="on" onclick="setVmMode('VENDOR')">By vendor</button>
+              <button data-m="ITEM" onclick="setVmMode('ITEM')">By item</button>
+            </div>
+            <button class="btn btn-brand" onclick="newVendor()"><i class="fas fa-plus me-1"></i> Add vendor</button>
+            <button class="btn btn-accent" onclick="exportVendorCSV()"><i class="fas fa-download me-1"></i> Export</button>
+          </div>
+        </div>
+
+        <div id="vmVendorMode" class="row g-3">
+          <div class="col-lg-4">
+            <div class="panel"><div class="panel-body">
+              <input id="vendSearch" class="form-control mb-2" placeholder="Search vendor, city, GST, item" oninput="renderVendorList()">
+              <div id="vendList" class="vend-list"></div>
+            </div></div>
+          </div>
+          <div class="col-lg-8"><div id="vendDetail"></div></div>
+        </div>
+
+        <div id="vmItemMode" class="d-none">
+          <div class="panel mb-3"><div class="panel-body">
+            <label class="lbl" for="vmItemInput">Select item</label>
+            <input id="vmItemInput" list="dl-vm-item" class="form-control" placeholder="SKU code or item name" autocomplete="off" oninput="renderItemVendors()">
+          </div></div>
+          <div id="vmItemResult"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -586,6 +641,7 @@
   <datalist id="dl-sku"></datalist>
   <datalist id="dl-t-vendor"></datalist>
   <datalist id="dl-t-customer"></datalist>
+  <datalist id="dl-vm-item"></datalist>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script>
@@ -594,7 +650,7 @@
     ========================================================= */
     const hasGAS = typeof google !== 'undefined' && google.script && google.script.run;
     const $ = id => document.getElementById(id);
-    const VIEWS = ['ENTRY', 'STOCK', 'LEDGER', 'REPORT', 'INSIGHTS'];
+    const VIEWS = ['ENTRY', 'STOCK', 'LEDGER', 'REPORT', 'INSIGHTS', 'VENDORS'];
     const EMPTY_BOOT = {
       locations: [], items: [], logs: [], customers: [], vendors: [],
       customerOrders: [], vendorPOs: [], poOrders: [], piOrders: [], ext: {}
@@ -782,7 +838,10 @@
         showBanner('Preview mode. Open this page through the Apps Script web app URL to load live data.');
         return;
       }
-      if (overlay) showLoader(true, 'Loading data…');
+      if (overlay) {
+        showLoader(true, 'Loading data…');
+        vendorData = null;   // Refresh also reloads the Vendors tab
+      }
       google.script.run
         .withSuccessHandler(function (d) {
           showLoader(false);
@@ -920,6 +979,7 @@
         else if (currentView === 'LEDGER') renderLedger();
         else if (currentView === 'REPORT') renderReport();
         else if (currentView === 'INSIGHTS') renderInsights();
+        else if (currentView === 'VENDORS') renderVendors();
       } catch (e) {
         showBanner('Could not display this tab: ' + e.message);
       }
@@ -2147,6 +2207,401 @@
           scales: { y: { beginAtZero: true, grid: { color: '#eef2f7' } }, x: { grid: { display: false } } }
         }
       });
+    }
+
+    /* =========================================================
+       VENDORS  (details, rename, delete, vendor ↔ item map)
+    ========================================================= */
+    let vendorData = null;      // { vendors: [...], map: [{ vendor, item }] } from the server
+    let vendorLoading = false;
+    let vmSel;                  // undefined = none, '' = new vendor, else vendor name
+    let vmItems = [];           // working copy of the selected vendor's mapped items
+    let vmDirty = false;
+    let vmMode = 'VENDOR';
+    let vmList = [], vmSugg = [], vmItemRows = [];
+    let vmNotice = '';
+
+    function loadVendors() {
+      if (!hasGAS) { vendorData = { vendors: [], map: [] }; renderVendors(); return; }
+      if (vendorLoading) return;
+      vendorLoading = true;
+      $('vendList').innerHTML = '<div class="text-muted small p-2">Loading vendors…</div>';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          vendorLoading = false;
+          if (res && res.status === 'success') {
+            vendorData = { vendors: res.vendors || [], map: res.map || [] };
+            if (vmSel) vmItems = mappedItems(vmSel);
+            renderVendors();
+          } else {
+            $('vendList').innerHTML = '<div class="text-danger small p-2">Could not load vendors: ' + esc(res && res.message) + '</div>';
+          }
+        })
+        .withFailureHandler(function (err) {
+          vendorLoading = false;
+          $('vendList').innerHTML = '<div class="text-danger small p-2">Could not load vendors: ' + esc(err && err.message ? err.message : err) + '</div>';
+        })
+        .getVendorData();
+    }
+
+    function vendorCall(fn, args, text, onOk) {
+      if (!hasGAS) { alert('Preview mode. Saving works only inside the Apps Script web app.'); return; }
+      showLoader(true, text);
+      const run = google.script.run
+        .withSuccessHandler(function (res) {
+          showLoader(false);
+          if (res && res.status === 'success') onOk(res);
+          else alert('Could not save: ' + ((res && res.message) || 'unknown error'));
+        })
+        .withFailureHandler(function (err) {
+          showLoader(false);
+          alert('Server error: ' + (err && err.message ? err.message : err));
+        });
+      run[fn].apply(run, args);
+    }
+
+    function vendorRec(name) {
+      return vendorData ? vendorData.vendors.find(v => norm(v.name) === norm(name)) || null : null;
+    }
+    function mappedItems(name) {
+      return vendorData ? vendorData.map.filter(m => norm(m.vendor) === norm(name)).map(m => m.item) : [];
+    }
+    // Vendors in the master plus those seen in the PO sheet
+    function allVendorNames() {
+      const names = (vendorData ? vendorData.vendors.map(v => v.name) : []).concat(boot.vendors || []);
+      return uniq(names).sort((a, b) => a.localeCompare(b));
+    }
+    function itemLabel(key) {
+      const it = findItem(key);
+      if (!it) return key;
+      const nm = oneLine(it.customerItemName || it.vendorItemName);
+      return it.sku && nm && norm(nm) !== norm(it.sku) ? it.sku + ' — ' + nm : (it.sku || nm);
+    }
+    function itemKeys(it) {
+      const k = {};
+      [it.sku, it.customerItemName, it.vendorItemName, it.displayName].forEach(x => { if (x) k[ikey(x)] = true; });
+      return k;
+    }
+    // Same exact-name match the server uses when renaming old entries
+    function vendorUsage(name) {
+      const n = norm(name);
+      return {
+        entries: logs.filter(l => norm(l.vendor) === n).length,
+        pos: (boot.poOrders || []).filter(o => norm(o.vendor) === n).length
+      };
+    }
+    // Items this vendor has supplied (Inward) or has on POs
+    function seenItemsFor(name) {
+      const m = {};
+      const add = (it, k, q) => {
+        const key = norm(it.displayName);
+        m[key] = m[key] || { key: it.displayName, inQty: 0, poQty: 0 };
+        m[key][k] += q;
+      };
+      logs.forEach(l => {
+        if (l.type !== 'INWARD' || !sameParty(l.vendor, name)) return;
+        const it = findItem(l.product);
+        if (it) add(it, 'inQty', l.qty);
+      });
+      (boot.poOrders || []).forEach(o => {
+        if (!sameParty(o.vendor, name)) return;
+        o.items.forEach(line => { const it = findItem(line.item) || findItem(line.code); if (it) add(it, 'poQty', line.qty); });
+      });
+      return Object.keys(m).map(k => m[k]).sort((a, b) => (b.inQty + b.poQty) - (a.inQty + a.poQty));
+    }
+
+    function renderVendors() {
+      if (!vendorData) { loadVendors(); return; }
+      const dl = $('dl-vm-item');
+      dl.innerHTML = '';
+      masterItems.forEach(it => {
+        const o = document.createElement('option');
+        o.value = it.displayName;
+        o.label = itemLabel(it.displayName);
+        dl.appendChild(o);
+      });
+      $('vmVendorMode').classList.toggle('d-none', vmMode !== 'VENDOR');
+      $('vmItemMode').classList.toggle('d-none', vmMode !== 'ITEM');
+      document.querySelectorAll('#vmModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === vmMode));
+      renderVendorList();
+      renderVendorDetail();
+      if (vmMode === 'ITEM') renderItemVendors();
+    }
+
+    function setVmMode(m) {
+      vmMode = m;
+      if (vendorData) renderVendors();
+    }
+
+    function renderVendorList() {
+      if (!vendorData) return;
+      const q = norm(val('vendSearch'));
+      const names = allVendorNames();
+      vmList = names.filter(n => {
+        if (!q) return true;
+        const r = vendorRec(n) || {};
+        const items = mappedItems(n).map(itemLabel).join(' ');
+        return [n, r.city, r.gst, r.contact, r.phone, items].some(x => norm(x).indexOf(q) > -1);
+      });
+      $('vendCount').textContent = names.length + ' vendors · ' + vendorData.vendors.length + ' in master · ' + vendorData.map.length + ' item mappings';
+      $('vendList').innerHTML = vmList.length ? vmList.map((n, i) => {
+        const r = vendorRec(n);
+        const cnt = mappedItems(n).length;
+        const sub = r ? ([r.city, r.phone].filter(Boolean).join(' · ') || 'No contact details yet') : 'Only in the PO sheet';
+        return '<div class="vend-row' + (vmSel && norm(vmSel) === norm(n) ? ' on' : '') + '" onclick="selectVendor(' + i + ')">' +
+          '<div><b>' + esc(n) + '</b><small>' + esc(sub) + '</small></div>' +
+          '<span class="pill ' + (cnt ? 'in' : 'low') + '">' + cnt + ' item' + (cnt === 1 ? '' : 's') + '</span></div>';
+      }).join('') : '<div class="text-muted small p-2">No vendor found.</div>';
+    }
+
+    function okToLeave() {
+      return !vmDirty || confirm('The item mapping has unsaved changes. Discard them?');
+    }
+
+    function selectVendor(i) {
+      if (!okToLeave()) return;
+      vmSel = vmList[i];
+      vmItems = mappedItems(vmSel);
+      vmDirty = false;
+      vmNotice = '';
+      renderVendorList();
+      renderVendorDetail();
+    }
+
+    function newVendor() {
+      if (!okToLeave()) return;
+      vmMode = 'VENDOR';
+      vmSel = '';
+      vmItems = [];
+      vmDirty = false;
+      vmNotice = '';
+      if (vendorData) renderVendors();
+      const el = $('vf_name');
+      if (el) el.focus();
+    }
+
+    function renderVendorDetail() {
+      const d = $('vendDetail');
+      if (!d || !vendorData) return;
+      const notice = vmNotice ? '<div class="alert alert-success small py-2">' + vmNotice + '</div>' : '';
+      if (vmSel === undefined) {
+        d.innerHTML = notice + '<div class="panel"><div class="panel-body empty-note">Select a vendor on the left, or press Add vendor.</div></div>';
+        return;
+      }
+      const isNew = vmSel === '';
+      const rec = isNew ? null : vendorRec(vmSel);
+      const r = rec || { name: isNew ? '' : vmSel };
+      const u = isNew ? null : vendorUsage(vmSel);
+      const f = (id, label, v, ph, col) => '<div class="' + (col || 'col-md-6') + '"><label class="lbl" for="vf_' + id + '">' + label + '</label>' +
+        '<input id="vf_' + id + '" class="form-control" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="off"></div>';
+
+      let status = '';
+      if (!isNew) {
+        status = (rec ? 'In Vendors master' + (rec.addedOn ? ' · added ' + esc(rec.addedOn) : '')
+          : 'Not in the Vendors master yet (seen in the PO sheet). Saving adds it.') +
+          ' · ' + u.entries + ' ledger entr' + (u.entries === 1 ? 'y' : 'ies') + ' · ' + u.pos + ' PO(s)';
+      }
+
+      let html = notice + '<div class="panel mb-3"><div class="panel-body">' +
+        '<div class="vsec mb-1">' + (isNew ? 'New vendor' : 'Vendor details') + '</div>' +
+        (status ? '<div class="small text-muted mb-3">' + status + '</div>' : '<div class="mb-3"></div>') +
+        '<div class="row g-2">' +
+        f('name', 'Vendor name <span class="text-danger fw-normal">(required)</span>', r.name, 'Vendor name', 'col-12') +
+        f('contact', 'Contact person', r.contact, 'Name') +
+        f('phone', 'Phone', r.phone, 'Mobile / landline') +
+        f('email', 'Email', r.email, 'name@company.com') +
+        f('gst', 'GST no.', r.gst, '15-character GSTIN') +
+        f('city', 'City', r.city, 'City') +
+        f('address', 'Address', r.address, 'Street, area') +
+        '</div>';
+      if (!isNew) {
+        html += '<div id="vf_renameBox" class="alert alert-warning small mt-3 mb-0 d-none">' +
+          '<div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="vf_updateLogs" checked>' +
+          '<label class="form-check-label" for="vf_updateLogs">Also change the name in old entries (' + u.entries + ' ledger entr' +
+          (u.entries === 1 ? 'y' : 'ies') + ' and the Vendor PO list)</label></div>' +
+          '<div class="mt-1">The Purchase FMS sheet is not changed, so POs there keep the old name.</div></div>';
+      }
+      html += '<div class="d-flex gap-2 mt-3 flex-wrap">' +
+        '<button class="btn btn-brand" onclick="saveVendorDetails()"><i class="fas fa-floppy-disk me-1"></i> ' + (isNew ? 'Add vendor' : 'Save details') + '</button>' +
+        (rec ? '<button class="btn btn-outline-danger" style="border-radius:10px" onclick="removeVendor()"><i class="fas fa-trash me-1"></i> Delete vendor</button>' : '') +
+        '</div></div></div>';
+      if (!isNew) html += '<div class="panel"><div class="panel-body" id="vmItemsPanel"></div></div>';
+      d.innerHTML = html;
+
+      if (!isNew) {
+        const nameEl = $('vf_name');
+        nameEl.addEventListener('input', () => $('vf_renameBox').classList.toggle('d-none', nameEl.value.trim() === vmSel));
+        renderVendorItems();
+      }
+    }
+
+    function renderVendorItems() {
+      const p = $('vmItemsPanel');
+      if (!p) return;
+      const mapped = {};
+      vmItems.forEach(k => { mapped[norm(k)] = true; });
+      vmSugg = seenItemsFor(vmSel).filter(s => !mapped[norm(s.key)]);
+
+      let html = '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+        '<div class="vsec mb-0">Items supplied (' + vmItems.length + ')</div>' +
+        (vmDirty ? '<span class="pill low">Unsaved changes</span>' : '') + '</div>';
+      html += vmItems.length
+        ? '<div class="d-flex flex-wrap gap-2 mb-3">' + vmItems.map((k, i) =>
+            '<span class="vchip">' + esc(itemLabel(k)) + '<button type="button" title="Remove" onclick="removeVmItem(' + i + ')"><i class="fas fa-xmark"></i></button></span>').join('') + '</div>'
+        : '<div class="text-muted small mb-3">No items mapped to this vendor yet.</div>';
+      html += '<div class="d-flex gap-2 mb-3">' +
+        '<input id="vmAddInput" list="dl-vm-item" class="form-control" placeholder="Add item: SKU code or item name" autocomplete="off"' +
+        ' onkeydown="if (event.key === \'Enter\') { event.preventDefault(); addVmItem(); }">' +
+        '<button class="btn btn-ghost text-nowrap" onclick="addVmItem()"><i class="fas fa-plus me-1"></i> Add</button></div>';
+      if (vmSugg.length) {
+        html += '<div class="vsec">Suggested from Inward entries and POs</div>' +
+          '<div class="table-responsive"><table class="table table-sm table-bordered bg-white mb-2 out-table"><thead><tr>' +
+          '<th>Item</th><th class="text-end">Inward qty</th><th class="text-end">PO qty</th><th style="width:80px"></th></tr></thead><tbody>' +
+          vmSugg.map((s, i) => '<tr><td class="fw-semibold">' + esc(itemLabel(s.key)) + '</td>' +
+            '<td class="text-end">' + fmt(s.inQty) + '</td><td class="text-end">' + fmt(s.poQty) + '</td>' +
+            '<td class="text-center"><button class="btn btn-sm btn-ghost" onclick="addVmSugg(' + i + ')">Add</button></td></tr>').join('') +
+          '</tbody></table></div>' +
+          '<button class="btn btn-sm btn-ghost mb-3" onclick="addAllVmSugg()"><i class="fas fa-check-double me-1"></i> Add all suggested</button>';
+      }
+      html += '<div><button class="btn btn-brand"' + (vmDirty ? '' : ' disabled') + ' onclick="saveVmItems()">' +
+        '<i class="fas fa-floppy-disk me-1"></i> Save item mapping</button></div>';
+      p.innerHTML = html;
+    }
+
+    function pushVmItem(key) {
+      if (vmItems.some(k => norm(k) === norm(key))) return false;
+      vmItems.push(key);
+      vmDirty = true;
+      return true;
+    }
+    function addVmItem() {
+      const it = findItem(val('vmAddInput'));
+      if (!it) { alert('Select an item from the Inventory list.'); return; }
+      if (!pushVmItem(it.displayName)) { alert('This item is already mapped to the vendor.'); return; }
+      renderVendorItems();
+      $('vmAddInput').focus();
+    }
+    function addVmSugg(i) { if (vmSugg[i]) pushVmItem(vmSugg[i].key); renderVendorItems(); }
+    function addAllVmSugg() { vmSugg.forEach(s => pushVmItem(s.key)); renderVendorItems(); }
+    function removeVmItem(i) { vmItems.splice(i, 1); vmDirty = true; renderVendorItems(); }
+
+    function saveVmItems() {
+      const vendor = vmSel;
+      vendorCall('saveVendorItems', [vendor, vmItems.slice()], 'Saving item mapping…', function (res) {
+        vendorData = res.data;
+        vmItems = mappedItems(vendor);
+        vmDirty = false;
+        vmNotice = esc(res.message) + (res.notes || []).map(n => '<br>' + esc(n)).join('');
+        if ((res.notes || []).length) loadData(false);
+        renderVendors();
+      });
+    }
+
+    function saveVendorDetails() {
+      const isNew = vmSel === '';
+      const p = {
+        originalName: isNew ? '' : vmSel,
+        name: val('vf_name'), contact: val('vf_contact'), phone: val('vf_phone'),
+        email: val('vf_email'), gst: val('vf_gst'), address: val('vf_address'), city: val('vf_city'),
+        updateLogs: !isNew && !!$('vf_updateLogs') && $('vf_updateLogs').checked
+      };
+      if (!p.name) { alert('Enter the vendor name.'); return; }
+      const clash = vendorData.vendors.find(v => norm(v.name) === norm(p.name) && norm(v.name) !== norm(p.originalName));
+      if (clash) { alert('A vendor named "' + clash.name + '" already exists.'); return; }
+      if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) { alert('The email address does not look right.'); return; }
+      if (p.gst && !/^[0-9A-Za-z]{15}$/.test(p.gst)) { alert('GST no. should be 15 letters / digits.'); return; }
+
+      const renaming = !isNew && p.name !== vmSel;
+      if (renaming) {
+        const msg = 'Rename "' + vmSel + '" to "' + p.name + '"?\n\n' +
+          (p.updateLogs ? 'Old ledger entries and the Vendor PO list will also use the new name.' : 'Old ledger entries will keep the old name.') +
+          (vmDirty ? '\n\nUnsaved item mapping changes will be lost.' : '');
+        if (!confirm(msg)) return;
+      }
+      vendorCall('saveVendor', [p], isNew ? 'Adding vendor…' : 'Saving vendor…', function (res) {
+        vendorData = res.data;
+        vmSel = p.name;
+        vmItems = mappedItems(vmSel);
+        vmDirty = false;
+        vmNotice = esc(res.message) + (res.notes || []).map(n => '<br>' + esc(n)).join('');
+        loadData(false);   // refresh vendor lists in the entry forms and the ledger
+        renderVendors();
+      });
+    }
+
+    function removeVendor() {
+      const name = vmSel;
+      const u = vendorUsage(name);
+      const msg = 'Delete vendor "' + name + '"?\n\nIts contact details and item mapping will be removed. ' +
+        u.entries + ' ledger entr' + (u.entries === 1 ? 'y keeps' : 'ies keep') + ' the vendor name.' +
+        (u.pos ? '\n\nIt will still be listed because ' + u.pos + ' PO(s) in the Purchase FMS sheet use this name.' : '');
+      if (!confirm(msg)) return;
+      vendorCall('deleteVendor', [name], 'Deleting vendor…', function (res) {
+        vendorData = res.data;
+        vmSel = undefined;
+        vmItems = [];
+        vmDirty = false;
+        vmNotice = esc(res.message) + (res.notes || []).map(n => '<br>' + esc(n)).join('');
+        loadData(false);
+        renderVendors();
+      });
+    }
+
+    // By item: which vendors supply an item (mapped, Inward entries, POs)
+    function renderItemVendors() {
+      const box = $('vmItemResult');
+      if (!box || !vendorData) return;
+      const typed = val('vmItemInput');
+      if (!typed) { box.innerHTML = '<div class="text-muted small">Pick an item to see which vendors supply it.</div>'; return; }
+      const it = findItem(typed);
+      if (!it) { box.innerHTML = '<div class="text-muted small">No matching Inventory item.</div>'; return; }
+
+      const keys = itemKeys(it);
+      const rows = {};
+      const row = n => { const k = norm(n); rows[k] = rows[k] || { name: n, mapped: false, inQty: 0, poQty: 0 }; return rows[k]; };
+      vendorData.map.forEach(m => { if (keys[ikey(m.item)] || findItem(m.item) === it) row(m.vendor).mapped = true; });
+      logs.forEach(l => { if (l.type === 'INWARD' && l.vendor && keys[ikey(l.product)]) row(l.vendor).inQty += l.qty; });
+      (boot.poOrders || []).forEach(o => {
+        if (!o.vendor) return;
+        o.items.forEach(line => { if (keys[ikey(line.item)] || keys[ikey(line.code)]) row(o.vendor).poQty += line.qty; });
+      });
+      vmItemRows = Object.keys(rows).map(k => rows[k])
+        .sort((a, b) => (b.mapped - a.mapped) || ((b.inQty + b.poQty) - (a.inQty + a.poQty)));
+
+      if (!vmItemRows.length) {
+        box.innerHTML = '<div class="panel"><div class="panel-body empty-note">No vendor is mapped to ' + esc(itemLabel(it.displayName)) +
+          ' and no Inward entry or PO was found for it.</div></div>';
+        return;
+      }
+      box.innerHTML = '<div class="panel"><div class="ledger-wrap"><table class="ledger" style="min-width:760px"><thead><tr>' +
+        '<th>Vendor</th><th>Mapped</th><th class="text-end">Inward qty</th><th class="text-end">PO qty</th><th>Phone</th><th>City</th><th></th>' +
+        '</tr></thead><tbody>' + vmItemRows.map((r, i) => {
+          const rec = vendorRec(r.name) || {};
+          return '<tr><td class="fw-semibold">' + esc(r.name) + '</td>' +
+            '<td>' + (r.mapped ? '<span class="pill in">Mapped</span>' : '<span class="pill low">Not mapped</span>') + '</td>' +
+            '<td class="text-end">' + fmt(r.inQty) + '</td><td class="text-end">' + fmt(r.poQty) + '</td>' +
+            '<td>' + esc(rec.phone || '') + '</td><td>' + esc(rec.city || '') + '</td>' +
+            '<td class="text-end"><button class="btn btn-sm btn-ghost" onclick="openVendorFromItem(' + i + ')">Open</button></td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+    }
+
+    function openVendorFromItem(i) {
+      if (!vmItemRows[i] || !okToLeave()) return;
+      vmSel = vmItemRows[i].name;
+      vmItems = mappedItems(vmSel);
+      vmDirty = false;
+      vmNotice = '';
+      setVmMode('VENDOR');
+    }
+
+    function exportVendorCSV() {
+      if (!vendorData) return;
+      const rows = [['Vendor', 'Contact person', 'Phone', 'Email', 'GST no.', 'Address', 'City', 'In master', 'Mapped items']];
+      allVendorNames().forEach(n => {
+        const r = vendorRec(n) || {};
+        rows.push([n, r.contact, r.phone, r.email, r.gst, r.address, r.city, vendorRec(n) ? 'Yes' : 'No', mappedItems(n).map(itemLabel).join('; ')]);
+      });
+      downloadCSV('vendors.csv', rows);
     }
 
     /* =========================================================
